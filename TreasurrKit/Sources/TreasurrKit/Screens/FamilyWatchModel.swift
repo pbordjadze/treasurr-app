@@ -22,6 +22,7 @@ public final class FamilyWatchModel {
 
     public private(set) var channels: [LiveChannel] = []
     public private(set) var busy: LiveBusy?
+    public private(set) var warning: LiveWarning?
     public private(set) var error: APIError?
     public private(set) var loaded = false
     /// The server doesn't offer watching in the app.
@@ -85,6 +86,7 @@ public final class FamilyWatchModel {
             cache.write(Self.cacheKey, data)
             channels = board.channels
             busy = board.busy
+            warning = board.warning
             unavailable = false
             error = context.report(nil)
             if let id = watching?.id, let fresh = channels.first(where: { $0.id == id }) { watching = fresh }
@@ -135,9 +137,19 @@ public final class FamilyWatchModel {
         let join = names.isEmpty ? "" : " You can join \(names.formatted(.list(type: .or).locale(Locale(identifier: "en_US"))))."
         return switch busy.reason {
         case .recording: "Something is being recorded, so other channels can't play right now." + join
+        case .reserved: "Someone has Live TV reserved, so other channels can't play right now." + join
         case .testing: "Paul is testing Live TV. It'll be back in a few minutes."
         case .watching, .unknown: "Someone else is watching, so other channels can't play right now." + join
         }
+    }
+
+    /// Before a reservation or Paul stops what this phone plays.
+    public var warningMessage: String? {
+        guard let warning, watching != nil else { return nil }
+        let time = warning.at.formatted(date: .omitted, time: .shortened)
+        return warning.takeOver
+            ? "Paul needs Live TV. This channel stops at \(time)."
+            : "Someone has Live TV reserved. This channel stops at \(time)."
     }
 
     // MARK: Watching
@@ -241,6 +253,7 @@ public final class FamilyWatchModel {
         guard case .server(let status, let code, _) = error else { return error.familyMessage }
         switch (status, code) {
         case (_, "in_use"): return "Someone else is watching, so you can't watch this right now."
+        case (_, "reserved"): return "Someone has Live TV reserved, so you can't watch this right now."
         case (404, _): return "\(channel.name) isn't there any more."
         case (502, _): return "\(channel.name) didn't start. Try again, or try another channel."
         default: return error.familyMessage

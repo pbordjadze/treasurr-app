@@ -15,6 +15,8 @@ struct LiveTVTab: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var asking = false
     @State private var helping = false
+    @State private var reserving = false
+    @State private var reservations = ReservationsModel()
 
     init(watch: FamilyWatchModel, channels: FamilyChannelsModel, help: FamilyHelpModel, replay: ReplayModel) {
         self.watch = watch
@@ -33,6 +35,9 @@ struct LiveTVTab: View {
                     }
                     if !watch.unavailable {
                         WatchSection(model: watch)
+                        ReservationsSection(model: reservations, channels: watch.channels) {
+                            reserving = true
+                        }
                     }
                     VStack(spacing: 12) {
                         Button {
@@ -80,6 +85,7 @@ struct LiveTVTab: View {
                 await channels.refresh(app)
                 await replay.refresh(app)
                 await watch.refresh(app)
+                await reservations.refresh(app)
             }
             .toolbar {
                 // The list of channels is long, and the help below it far away.
@@ -97,7 +103,12 @@ struct LiveTVTab: View {
         .task(id: scenePhase) {
             // Who's watching, so a channel opens up when they stop.
             guard scenePhase == .active else { return }
+            await reservations.refresh(app)
             await watch.poll(app)
+        }
+        .outcomeToast(reservations.outcome)
+        .sheet(isPresented: $reserving) {
+            ReserveView(model: reservations, channels: watch.channels)
         }
         .fullScreenCover(isPresented: Binding {
             watch.watching != nil

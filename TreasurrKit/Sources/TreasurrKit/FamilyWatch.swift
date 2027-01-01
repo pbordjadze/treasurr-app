@@ -44,7 +44,7 @@ public struct LiveChannel: Codable, Sendable, Hashable, Identifiable {
 /// Somebody else has Live TV's one connection.
 public struct LiveBusy: Decodable, Sendable, Hashable {
     public enum Reason: String, Decodable, Sendable {
-        case watching, recording, testing, unknown
+        case watching, recording, testing, reserved, unknown
 
         public init(from decoder: any Decoder) throws {
             self = Reason(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
@@ -59,6 +59,54 @@ public struct LiveBusy: Decodable, Sendable, Hashable {
 public struct LiveBoard: Decodable, Sendable {
     @OrEmpty public var channels: [LiveChannel]
     public let busy: LiveBusy?
+    public let warning: LiveWarning?
+}
+
+/// What this phone plays stops at `at`.
+public struct LiveWarning: Decodable, Sendable, Hashable {
+    public let at: Date
+    /// Paul needs the connection, rather than a reservation.
+    public let takeOver: Bool
+}
+
+/// Live TV booked for a channel and a time. It never says by whom.
+public struct LiveReservation: Codable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public let channelId: String
+    public let title: String?
+    public let start: Date
+    public let end: Date
+    public let mine: Bool
+
+    /// "Sat, Dec 5, 3:00 – 5:00 PM", in the phone's own time.
+    public var when: String {
+        (start..<max(end, start)).formatted(.interval.weekday().month().day().hour().minute())
+    }
+}
+
+/// The same, or a takeover, as Paul sees it in Treasurr.
+public struct LiveHold: Decodable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public let userId: String
+    public let channelId: String?
+    public let title: String?
+    public let start: Date
+    public let end: Date
+    public let takeOver: Bool?
+
+    public var isTakeOver: Bool { takeOver ?? false }
+}
+
+struct LiveProgrammes: Decodable, Sendable {
+    @OrEmpty var programmes: [LiveProgramme]
+}
+
+struct LiveReservations: Decodable, Sendable {
+    @OrEmpty var reservations: [LiveReservation]
+}
+
+struct LiveHolds: Decodable, Sendable {
+    @OrEmpty var holds: [LiveHold]
 }
 
 /// A channel playing on this phone. `url` is for the system player.
@@ -85,5 +133,47 @@ extension APIClient {
 
     public func familyStopWatching() async throws {
         _ = try await fetch("/v1/family/livetv/watch", method: "DELETE")
+    }
+
+    /// What a channel shows in the next days.
+    public func familyGuide(channelId: String) async throws -> [LiveProgramme] {
+        let list: LiveProgrammes = try await get("/v1/family/livetv/guide", query: ["channel": channelId])
+        return list.programmes
+    }
+
+    public func familyReservations() async throws -> [LiveReservation] {
+        let list: LiveReservations = try await get("/v1/family/livetv/reservations")
+        return list.reservations
+    }
+
+    public func familyReserve(channelId: String, _ programme: LiveProgramme) async throws -> LiveReservation {
+        let style = Date.ISO8601FormatStyle()
+        let body = [
+            "channelId": channelId, "title": programme.title,
+            "start": programme.start.formatted(style), "end": programme.end.formatted(style),
+        ]
+        return try Self.decode(
+            LiveReservation.self,
+            from: try await fetch("/v1/family/livetv/reservations", method: "POST", body: try JSONEncoder().encode(body)))
+    }
+
+    public func familyCancelReservation(id: String) async throws {
+        _ = try await fetch("/v1/family/livetv/reservations/\(Self.escape(id))", method: "DELETE")
+    }
+
+    // Paul's side.
+
+    public func liveHolds() async throws -> [LiveHold] {
+        let list: LiveHolds = try await get("/v1/livetv/holds")
+        return list.holds
+    }
+
+    public func removeLiveHold(id: String) async throws {
+        _ = try await fetch("/v1/livetv/holds/\(Self.escape(id))", method: "DELETE")
+    }
+
+    /// Live TV for `personId` in a minute, after a warning to whoever watches.
+    public func takeOverLiveTV(personId: String) async throws {
+        _ = try await fetch("/v1/livetv/takeover", method: "POST", body: try JSONEncoder().encode(["personId": personId]))
     }
 }

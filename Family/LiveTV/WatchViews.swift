@@ -199,6 +199,16 @@ struct WatchView: View {
             ) { stream, paused in
                 Task { await model.lost(stream, paused: paused, app) }
             }
+            // On its side there's no room under the picture for it.
+            if wide, model.stream != nil, let warning = model.warningMessage {
+                Text(warning)
+                    .font(.headline)
+                    .padding(12)
+                    .background(.black.opacity(0.7), in: Capsule())
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 20)
+                    .allowsHitTesting(false)
+            }
             if model.stream == nil {
                 Color.black
                 cover
@@ -262,6 +272,9 @@ struct WatchView: View {
     private var below: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if let warning = model.warningMessage {
+                    NoticeBanner(text: warning, symbol: "clock.badge.exclamationmark.fill")
+                }
                 if let channel = model.watching, let on = channel.onNow(.now) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(on.title)
