@@ -151,18 +151,20 @@ struct LivePlayer: UIViewControllerRepresentable {
             failure = nil
         }
 
-        func playerViewControllerWillStartPictureInPicture(_ controller: AVPlayerViewController) {
-            inPicture = true
+        // AVKit calls these on the main thread, but doesn't promise it to the compiler.
+
+        nonisolated func playerViewControllerWillStartPictureInPicture(_ controller: AVPlayerViewController) {
+            MainActor.assumeIsolated { inPicture = true }
         }
 
-        func playerViewControllerDidStopPictureInPicture(_ controller: AVPlayerViewController) {
-            inPicture = false
+        nonisolated func playerViewControllerDidStopPictureInPicture(_ controller: AVPlayerViewController) {
+            MainActor.assumeIsolated { inPicture = false }
         }
 
-        func playerViewController(
+        nonisolated func playerViewController(
             _ controller: AVPlayerViewController, failedToStartPictureInPictureWithError error: any Error
         ) {
-            inPicture = false
+            MainActor.assumeIsolated { inPicture = false }
         }
 
         private static func metadata(_ identifier: AVMetadataIdentifier, _ text: String) -> AVMetadataItem {
