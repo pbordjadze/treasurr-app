@@ -1,0 +1,228 @@
+import Foundation
+import Observation
+
+/// Live TV in Paul's TV: the channel list, and the one channel this phone plays.
+/// One connection is shared by everyone, so the list also says when somebody
+/// else has it. Anyone can join the channel that's on.
+@MainActor
+@Observable
+public final class FamilyWatchModel {
+    public enum Phase: Sendable, Equatable {
+        case idle
+        case starting
+        /// A new `LiveStart` is a new stream: the player loads it.
+        case playing(LiveStart)
+        /// The picture was lost, and it's being fetched again.
+        case recovering
+        /// Plain words; "Try again" makes sense.
+        case failed(String)
+        /// It was on for hours, or paused for long: "Keep watching".
+        case ended
+    }
+
+    public private(set) var channels: [LiveChannel] = []
+    public private(set) var busy: LiveBusy?
+    public private(set) var error: APIError?
+    public private(set) var loaded = false
+    /// The server doesn't offer watching in the app.
+    public private(set) var unavailable = false
+
+    /// What the player screen shows; nil while it's closed.
+    public private(set) var watching: LiveChannel?
+    public private(set) var phase: Phase = .idle
+
+    private let cache: ResponseCache
+    private let now: @Sendable () -> Date
+    private let pollEvery: Duration
+    private let recoverAfter: Duration
+    private var restored = false
+    private var refreshRun = 0
+    /// Only the newest start may change the screen.
+    private var startRun = 0
+    private var starting: Task<LiveStart, any Error>?
+    private var stopping: Task<Void, Never>?
+    private var recoveries: [Date] = []
+
+    static let cacheKey = "family-livetv"
+    /// Lost pictures are fetched again by themselves this often, then it's "Try again".
+    static let maxRecoveries = 3
+    static let recoveryWindow: TimeInterval = 120
+
+    public init(
+        cache: ResponseCache = .shared, pollEvery: Duration = .seconds(10), recoverAfter: Duration = .seconds(2),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.cache = cache
+        self.pollEvery = pollEvery
+        self.recoverAfter = recoverAfter
+        self.now = now
+    }
+
+    // MARK: The list
+
+    /// The last list, without who was watching then.
+    public func restore() {
+        guard !restored else { return }
+        restored = true
+        if let board = cache.decoded(LiveBoard.self, Self.cacheKey) {
+            channels = board.channels
+        }
+    }
+
+    public func refresh(_ context: any GatewayContext) async {
+        guard let client = context.client else { return }
+        restore()
+        refreshRun += 1
+        let run = refreshRun
+        do {
+            let (board, data) = try await client.familyLiveTV()
+            guard run == refreshRun else { return }
+            cache.write(Self.cacheKey, data)
+            channels = board.channels
+            busy = board.busy
+            unavailable = false
+            error = context.report(nil)
+            if let id = watching?.id, let fresh = channels.first(where: { $0.id == id }) { watching = fresh }
+        } catch {
+            guard run == refreshRun else { return }
+            if case .server(404, _, _)? = error as? APIError {
+                unavailable = true
+                channels = []
+                busy = nil
+            } else if let apiError = context.report(error) {
+                self.error = apiError
+                busy = nil  // not known any more; a start finds out
+            } else {
+                return
+            }
+        }
+        loaded = true
+    }
+
+    /// Reads the list every few seconds until the task is cancelled, so it
+    /// opens up by itself when the other person stops.
+    public func poll(_ context: any GatewayContext) async {
+        while !Task.isCancelled {
+            await refresh(context)
+            try? await Task.sleep(for: unavailable ? .seconds(300) : pollEvery)
+        }
+    }
+
+    /// The stream on this phone, while there is one.
+    public var stream: LiveStart? {
+        if case .playing(let stream) = phase { return stream }
+        return nil
+    }
+
+    public func canWatch(_ channel: LiveChannel) -> Bool {
+        busy?.channels.contains(channel.id) ?? true
+    }
+
+    /// Somebody else is on this channel.
+    public func isOn(_ channel: LiveChannel) -> Bool {
+        busy?.channels.contains(channel.id) ?? false
+    }
+
+    /// Above the list while somebody else has the connection.
+    public var busyMessage: String? {
+        guard let busy else { return nil }
+        let names = channels.filter { busy.channels.contains($0.id) }.map(\.name)
+        let join = names.isEmpty ? "" : " You can join \(names.formatted(.list(type: .or).locale(Locale(identifier: "en_US"))))."
+        return switch busy.reason {
+        case .recording: "Something is being recorded, so other channels can't play right now." + join
+        case .testing: "Paul is testing Live TV. It'll be back in a few minutes."
+        case .watching, .unknown: "Someone else is watching, so other channels can't play right now." + join
+        }
+    }
+
+    // MARK: Watching
+
+    /// Opens a channel, or switches to it.
+    public func watch(_ channel: LiveChannel, _ context: any GatewayContext) async {
+        recoveries = []
+        watching = channel
+        await start(channel, as: .starting, context)
+    }
+
+    /// "Try again" and "Keep watching".
+    public func again(_ context: any GatewayContext) async {
+        guard let channel = watching else { return }
+        await watch(channel, context)
+    }
+
+    /// The player lost the picture of `stream`. Fetches it again, a few times.
+    /// While `paused`, it waits to be asked: nobody may be looking, and someone
+    /// else may want the connection.
+    public func lost(_ stream: LiveStart, paused: Bool = false, _ context: any GatewayContext) async {
+        guard let channel = watching, phase == .playing(stream) else { return }
+        let date = now()
+        guard !paused, date < stream.ends.addingTimeInterval(-5) else {
+            phase = .ended
+            return
+        }
+        recoveries = recoveries.filter { date.timeIntervalSince($0) < Self.recoveryWindow }
+        guard recoveries.count < Self.maxRecoveries else {
+            phase = .failed("\(channel.name) keeps stopping. Try again in a minute, or try another channel.")
+            return
+        }
+        recoveries.append(date)
+        await start(channel, as: .recovering, context)
+    }
+
+    /// Closes the player. The connection is given back for the next person.
+    public func stop(_ context: any GatewayContext) {
+        guard watching != nil else { return }
+        startRun += 1
+        starting?.cancel()
+        starting = nil
+        watching = nil
+        phase = .idle
+        guard let client = context.client else { return }
+        let before = stopping
+        // A new start waits for this, or it would stop the new channel.
+        stopping = Task {
+            await before?.value
+            try? await client.familyStopWatching()
+        }
+    }
+
+    private func start(_ channel: LiveChannel, as shown: Phase, _ context: any GatewayContext) async {
+        guard let client = context.client else { return }
+        startRun += 1
+        let run = startRun
+        starting?.cancel()
+        phase = shown
+        await stopping?.value
+        if shown == .recovering { try? await Task.sleep(for: recoverAfter) }
+        guard run == startRun else { return }
+        let task = Task { try await client.familyWatch(channelId: channel.id) }
+        starting = task
+        do {
+            let stream = try await task.value
+            guard run == startRun else { return }
+            context.noteSuccess()
+            starting = nil
+            phase = .playing(stream)
+        } catch {
+            guard run == startRun else { return }
+            starting = nil
+            guard let apiError = APIError.from(error) else {
+                phase = .failed("\(channel.name) didn't start. Try again.")
+                return
+            }
+            context.note(apiError)
+            phase = .failed(Self.message(apiError, channel))
+            if case .server(409, _, _) = apiError { await refresh(context) }
+        }
+    }
+
+    static func message(_ error: APIError, _ channel: LiveChannel) -> String {
+        guard case .server(let status, let code, _) = error else { return error.familyMessage }
+        switch (status, code) {
+        case (_, "in_use"): return "Someone else is watching, so you can't watch this right now."
+        case (404, _): return "\(channel.name) isn't there any more."
+        case (502, _): return "\(channel.name) didn't start. Try again, or try another channel."
+        default: return error.familyMessage
+        }
+    }
+}

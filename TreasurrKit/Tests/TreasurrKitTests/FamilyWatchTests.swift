@@ -1,0 +1,176 @@
+import Foundation
+import Testing
+@testable import TreasurrKit
+
+// Live TV in Paul's TV. Channels and programmes are invented.
+
+@Suite("Family: watching Live TV")
+@MainActor
+struct FamilyWatchTests {
+    nonisolated static let board = """
+        {"channels":[
+          {"id":"c1","name":"Newsreel","number":"1","logo":"/v1/img/jellyfin/Items/c1/Images/Primary","now":{"title":"Headlines","start":"2026-12-05T18:00:00Z","end":"2026-12-05T19:00:00Z"},"next":{"title":"Weather","start":"2026-12-05T19:00:00Z","end":"2026-12-05T19:30:00Z"}},
+          {"id":"c2","name":"Goal TV"}]BUSY}
+        """
+
+    nonisolated static func board(_ busy: String = "") -> FakeGateway.Reply {
+        .body(200, board.replacingOccurrences(of: "BUSY", with: busy))
+    }
+
+    nonisolated static func started(_ n: Int, channel: String = "c1", ends: String = "2030-01-01T00:00:00Z") -> FakeGateway.Reply {
+        .body(201, #"{"url":"https://example.com/treasurr/v1/livetv/watch/\#(n)/index.m3u8","channelId":"\#(channel)","ends":"\#(ends)"}"#)
+    }
+
+    private func model(now: @escaping @Sendable () -> Date = { Date() }) -> FamilyWatchModel {
+        FamilyWatchModel(cache: .disabled, pollEvery: .milliseconds(20), recoverAfter: .zero, now: now)
+    }
+
+    @Test func listsChannels() async throws {
+        let context = FakeContext(FakeGateway { _, _, _ in Self.board() })
+        let model = model()
+        await model.refresh(context)
+        #expect(model.channels.map(\.name) == ["Newsreel", "Goal TV"])
+        #expect(model.busyMessage == nil)
+        #expect(model.canWatch(model.channels[1]))
+        let news = model.channels[0]
+        let date = try #require(news.now?.start)
+        #expect(news.onNow(date)?.title == "Headlines")
+        #expect(news.upNext(date)?.title == "Weather")
+        // The list is a little old, and the next programme has begun.
+        let later = date.addingTimeInterval(3700)
+        #expect(news.onNow(later)?.title == "Weather")
+        #expect(news.upNext(later) == nil)
+    }
+
+    @Test func saysWhenSomeoneElseWatches() async {
+        let calls = Counter()
+        let context = FakeContext(FakeGateway { _, _, _ in
+            switch calls.next() {
+            case 1: Self.board(#","busy":{"reason":"watching","channels":["c2"]}"#)
+            case 2: Self.board(#","busy":{"reason":"recording","channels":["c1"]}"#)
+            case 3: Self.board(#","busy":{"reason":"testing","channels":[]}"#)
+            case 4: Self.board(#","busy":{"reason":"something new"}"#)
+            default: Self.board()
+            }
+        })
+        let model = model()
+        await model.refresh(context)
+        #expect(model.busyMessage == "Someone else is watching, so other channels can't play right now. You can join Goal TV.")
+        #expect(!model.canWatch(model.channels[0]))
+        #expect(model.canWatch(model.channels[1]))
+        #expect(model.isOn(model.channels[1]))
+        await model.refresh(context)
+        #expect(model.busyMessage?.hasPrefix("Something is being recorded") == true)
+        await model.refresh(context)
+        #expect(model.busyMessage?.hasPrefix("Paul is testing") == true)
+        await model.refresh(context)
+        #expect(model.busyMessage == "Someone else is watching, so other channels can't play right now.")
+        // It opens up by itself.
+        let poll = Task { await model.poll(context) }
+        while model.busy != nil { await Task.yield() }
+        poll.cancel()
+        #expect(model.canWatch(model.channels[0]))
+    }
+
+    @Test func serverWithoutIt() async {
+        let model = model()
+        await model.refresh(FakeContext(FakeGateway { _, _, _ in .body(404, #"{"error":{"code":"not_found","message":""}}"#) }))
+        #expect(model.unavailable)
+        #expect(model.error == nil)
+    }
+
+    @Test func playsSwitchesAndStops() async throws {
+        let calls = Counter()
+        let gateway = FakeGateway { method, _, _ in
+            switch method {
+            case "POST": Self.started(calls.next())
+            case "DELETE": .slow(.empty(204))
+            default: Self.board()
+            }
+        }
+        let context = FakeContext(gateway)
+        let model = model()
+        await model.refresh(context)
+        await model.watch(model.channels[0], context)
+        guard case .playing(let first) = model.phase else { Issue.record("\(model.phase)"); return }
+        #expect(first.url.absoluteString.hasSuffix("/1/index.m3u8"))
+        await model.watch(model.channels[1], context)
+        #expect(model.watching?.id == "c2")
+        // The old player's last words don't touch the new channel.
+        await model.lost(first, context)
+        guard case .playing = model.phase else { Issue.record("\(model.phase)"); return }
+        // Closed and opened again at once: the stop goes first.
+        model.stop(context)
+        #expect(model.watching == nil)
+        #expect(model.phase == .idle)
+        await model.watch(Self.channel, context)
+        #expect(await gateway.recorder.writes.map { $0.httpMethod ?? "" } == ["POST", "POST", "DELETE", "POST"])
+        #expect(await gateway.recorder.writes[1].bodyText == #"{"channelId":"c2"}"#)
+    }
+
+    nonisolated static let channel = LiveChannel(id: "c1", name: "Newsreel")
+
+    @Test func closedBeforeItStarts() async {
+        let gateway = FakeGateway { method, _, _ in method == "POST" ? .slow(Self.started(1)) : .empty(204) }
+        let context = FakeContext(gateway)
+        let model = model()
+        let start = Task { await model.watch(Self.channel, context) }
+        while await gateway.recorder.requests.isEmpty { await Task.yield() }
+        model.stop(context)
+        await start.value
+        #expect(model.phase == .idle)
+        #expect(model.watching == nil)
+    }
+
+    @Test func fetchesALostPictureAFewTimes() async {
+        let calls = Counter()
+        let context = FakeContext(FakeGateway { _, _, _ in Self.started(calls.next()) })
+        let model = model()
+        await model.watch(Self.channel, context)
+        for _ in 0..<FamilyWatchModel.maxRecoveries {
+            guard case .playing(let stream) = model.phase else { Issue.record("\(model.phase)"); return }
+            await model.lost(stream, context)
+        }
+        guard case .playing(let stream) = model.phase else { Issue.record("\(model.phase)"); return }
+        await model.lost(stream, context)
+        #expect(model.phase == .failed("Newsreel keeps stopping. Try again in a minute, or try another channel."))
+        await model.again(context)
+        guard case .playing = model.phase else { Issue.record("\(model.phase)"); return }
+    }
+
+    @Test func endsAfterHours() async {
+        let context = FakeContext(FakeGateway { _, _, _ in Self.started(1, ends: "2026-01-01T00:00:00Z") })
+        let model = model()
+        await model.watch(Self.channel, context)
+        guard case .playing(let stream) = model.phase else { Issue.record("\(model.phase)"); return }
+        await model.lost(stream, context)
+        #expect(model.phase == .ended)
+    }
+
+    @Test func waitsToBeAskedWhilePaused() async throws {
+        let calls = Counter()
+        let context = FakeContext(FakeGateway { _, _, _ in Self.started(calls.next()) })
+        let model = model()
+        await model.watch(Self.channel, context)
+        await model.lost(try #require(model.stream), paused: true, context)
+        #expect(model.phase == .ended)
+        await model.again(context)
+        #expect(model.stream != nil)
+    }
+
+    @Test(arguments: [
+        (409, "in_use", "Someone else is watching, so you can't watch this right now."),
+        (502, "upstream_error", "Newsreel didn't start. Try again, or try another channel."),
+        (404, "not_found", "Newsreel isn't there any more."),
+        (503, "upstream_down", "Paul's TV isn't answering right now. Try again in a minute."),
+    ])
+    func refusals(status: Int, code: String, message: String) async {
+        let context = FakeContext(FakeGateway { method, _, _ in
+            method == "POST" ? .body(status, #"{"error":{"code":"\#(code)","message":"x"}}"#) : Self.board()
+        })
+        let model = model()
+        await model.watch(Self.channel, context)
+        #expect(model.phase == .failed(message))
+        #expect(model.watching != nil)
+    }
+}

@@ -1,0 +1,297 @@
+import SwiftUI
+import TreasurrKit
+
+/// The channels on the Live TV tab. Tap one and it plays.
+struct WatchSection: View {
+    let model: FamilyWatchModel
+
+    @Environment(FamilyAppModel.self) private var app
+    @State private var filter = ""
+
+    init(model: FamilyWatchModel) {
+        self.model = model
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FamilySectionTitle(text: "Watch now", symbol: "play.tv.fill")
+            if let message = model.busyMessage {
+                NoticeBanner(text: message, symbol: "person.2.fill")
+            }
+            if let error = model.error {
+                NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
+            }
+            if model.channels.isEmpty {
+                if model.loaded {
+                    if model.error == nil {
+                        Text("No channels yet. Ask Paul for one below.")
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                } else {
+                    ProgressView()
+                        .tint(.white)
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                }
+            }
+            if model.channels.count > 12 {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.white.opacity(0.7))
+                    TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                }
+                .familyField()
+            }
+            LazyVStack(spacing: 10) {
+                ForEach(shown) { channel in
+                    LiveChannelRow(channel: channel, model: model) {
+                        Task { await model.watch(channel, app) }
+                    }
+                }
+            }
+            if shown.isEmpty, !model.channels.isEmpty {
+                Text("No channel by that name. You can ask Paul for it below.")
+                    .font(.callout)
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+        }
+    }
+
+    private var shown: [LiveChannel] {
+        let text = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, model.channels.count > 12 else { return model.channels }
+        return model.channels.filter {
+            $0.name.localizedStandardContains(text) || $0.onNow(.now)?.title.localizedStandardContains(text) == true
+        }
+    }
+}
+
+/// One channel: its logo, what's on and what's next.
+struct LiveChannelRow: View {
+    let channel: LiveChannel
+    let model: FamilyWatchModel
+    let onWatch: () -> Void
+
+    var body: some View {
+        let can = model.canWatch(channel)
+        Button(action: onWatch) {
+            HStack(spacing: 14) {
+                PosterImage(path: channel.logo, symbol: "tv", fit: true)
+                    .frame(width: 72, height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(channel.name)
+                        .font(.headline)
+                    if let on = channel.onNow(.now) {
+                        Text(on.title)
+                            .font(.callout)
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(2)
+                        ProgressLine(value: Self.progress(of: on), tint: Theme.sky)
+                            .frame(maxWidth: 160)
+                            .accessibilityHidden(true)
+                    }
+                    if model.isOn(channel) {
+                        Label("On now, you can join", systemImage: "person.2.fill")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(Theme.mint)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if can {
+                    Image(systemName: "play.circle.fill")
+                        .font(.title)
+                        .foregroundStyle(Theme.sky)
+                        .accessibilityHidden(true)
+                }
+            }
+            .familyCard(padding: 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!can)
+        .opacity(can ? 1 : 0.45)
+        .accessibilityHint(can ? "Plays this channel" : "Can't play while someone else is watching")
+    }
+
+    private static func progress(of programme: LiveProgramme) -> Double {
+        let length = programme.end.timeIntervalSince(programme.start)
+        return length > 0 ? min(max(Date.now.timeIntervalSince(programme.start) / length, 0), 1) : 0
+    }
+}
+
+/// A channel playing. Upright: the picture with the other channels under it.
+/// Turned on its side: only the picture.
+struct WatchView: View {
+    let model: FamilyWatchModel
+    let help: FamilyHelpModel
+
+    @Environment(FamilyAppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var height
+    @State private var helping = false
+
+    init(model: FamilyWatchModel, help: FamilyHelpModel) {
+        self.model = model
+        self.help = help
+    }
+
+    /// A phone on its side.
+    private var wide: Bool { height == .compact }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !wide { topBar }
+            picture
+            if !wide { below }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            if wide {
+                Color.black.ignoresSafeArea()
+            } else {
+                NavyBackground()
+            }
+        }
+        .statusBarHidden(wide)
+        .persistentSystemOverlays(wide ? .hidden : .automatic)
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+        .tint(Theme.sky)
+        .onAppear {
+            ScreenTurning.allow(true)
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear {
+            ScreenTurning.allow(false)
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        .sheet(isPresented: $helping, onDismiss: {
+            if case .answered = help.phase { help.reset() }
+        }) {
+            HelpView(help: help)
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Text(model.watching?.name ?? "")
+                .font(.title3.bold())
+                .lineLimit(1)
+            Spacer()
+            FamilyCloseButton { model.stop(app) }
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 6)
+    }
+
+    private var picture: some View {
+        ZStack {
+            LivePlayer(
+                stream: model.stream, title: model.watching?.name ?? "Live TV",
+                subtitle: model.watching?.onNow(.now)?.title, active: scenePhase != .background
+            ) { stream, paused in
+                Task { await model.lost(stream, paused: paused, app) }
+            }
+            if model.stream == nil {
+                Color.black
+                cover
+                    .padding(16)
+            }
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .frame(maxWidth: .infinity, maxHeight: wide ? .infinity : nil)
+        .ignoresSafeArea(edges: wide ? .all : [])
+    }
+
+    /// Over the picture while there isn't one.
+    @ViewBuilder private var cover: some View {
+        switch model.phase {
+        case .idle, .playing:
+            EmptyView()
+        case .starting:
+            waiting("Starting \(model.watching?.name ?? "the channel")…")
+        case .recovering:
+            waiting("Getting the picture back…")
+        case .failed(let message):
+            notice(message, button: "Try again")
+        case .ended:
+            notice("Still watching?", button: "Keep watching")
+        }
+    }
+
+    private func waiting(_ text: String) -> some View {
+        VStack(spacing: 14) {
+            ProgressView()
+                .controlSize(.large)
+                .tint(.white)
+            Text(text)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func notice(_ text: String, button: String) -> some View {
+        VStack(spacing: 14) {
+            Text(text)
+                .font(.headline)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                Button(button) {
+                    Task { await model.again(app) }
+                }
+                .buttonStyle(.borderedProminent)
+                // On its side there's no other way out.
+                if wide {
+                    Button("Close") { model.stop(app) }
+                        .buttonStyle(.bordered)
+                }
+            }
+            .font(.headline)
+            .controlSize(.large)
+        }
+    }
+
+    private var below: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let channel = model.watching, let on = channel.onNow(.now) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(on.title)
+                            .font(.title2.bold())
+                        Text("Until \(on.end.formatted(date: .omitted, time: .shortened))")
+                            .foregroundStyle(.white.opacity(0.7))
+                        if let next = channel.upNext(.now) {
+                            Text("Next: \(next.title)")
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                    }
+                }
+                Button {
+                    helping = true
+                } label: {
+                    Label("Live TV acting up?", systemImage: "wrench.and.screwdriver.fill")
+                }
+                .buttonStyle(.bigQuiet)
+                if let message = model.busyMessage {
+                    NoticeBanner(text: message, symbol: "person.2.fill")
+                }
+                FamilySectionTitle(text: "Other channels", symbol: "list.bullet")
+                LazyVStack(spacing: 10) {
+                    ForEach(model.channels.filter { $0.id != model.watching?.id }) { channel in
+                        LiveChannelRow(channel: channel, model: model) {
+                            Task { await model.watch(channel, app) }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+            .readableWidth(680)
+        }
+    }
+}

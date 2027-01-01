@@ -10,6 +10,7 @@ struct FamilyHomeView: View {
     @State private var home = FamilyHomeModel()
     @State private var channels = FamilyChannelsModel()
     @State private var help = FamilyHelpModel()
+    @State private var watch = FamilyWatchModel()
     /// Recordings to watch from the start, on Live TV (A26).
     @State private var replay = ReplayModel(route: .family)
     @State private var selected: FamilyTitle?
@@ -27,7 +28,7 @@ struct FamilyHomeView: View {
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right") {
-                    LiveTVTab(channels: channels, help: help, replay: replay)
+                    LiveTVTab(watch: watch, channels: channels, help: help, replay: replay)
                 }
             }
         }
@@ -53,6 +54,7 @@ struct FamilyHomeView: View {
             home.restore()
             channels.restore()
             replay.restore()
+            watch.restore()
             guard scenePhase == .active else { return }
             await refresh()
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct PaulsTVApp: App {
+    @UIApplicationDelegateAdaptor(ScreenTurning.self) private var turning
     @State private var model = FamilyAppModel()
 
     init() {
