@@ -10,7 +10,7 @@ struct LivePlayer: UIViewControllerRepresentable {
     let stream: LiveStart?
     let title: String
     let subtitle: String?
-    /// The app is on screen.
+    /// The app is in front.
     let active: Bool
     /// The stream is gone or stuck. `paused`: and nobody was waiting for it.
     let onLost: @MainActor (_ stream: LiveStart, _ paused: Bool) -> Void
@@ -49,7 +49,8 @@ struct LivePlayer: UIViewControllerRepresentable {
         private var failure: (any NSObjectProtocol)?
         private var active = true
         private var left: Date?
-        private var wasPlaying = false
+        /// The person paused it, as of the last look while the app was in front.
+        private var paused = false
         private var inPicture = false
 
         /// Waiting this long for video means the channel is stuck.
@@ -76,9 +77,13 @@ struct LivePlayer: UIViewControllerRepresentable {
             failure = NotificationCenter.default.addObserver(
                 forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
             ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.lost(new, paused: false) }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.lost(new, paused: self.paused)
+                }
             }
             player.replaceCurrentItem(with: item)
+            paused = false
             player.play()
             watcher = Task { [weak self] in
                 var waited = 0
@@ -95,9 +100,10 @@ struct LivePlayer: UIViewControllerRepresentable {
         private func look(at stream: LiveStart, waited: Int) -> Int {
             guard active || inPicture, let item = player.currentItem else { return 0 }
             if item.status == .failed {
-                lost(stream, paused: player.timeControlStatus == .paused && waited == 0 && item.currentTime() > .zero)
+                lost(stream, paused: paused)
                 return 0
             }
+            paused = player.timeControlStatus == .paused
             guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return 0 }
             if waited + 1 >= Self.patience {
                 lost(stream, paused: false)
@@ -118,16 +124,14 @@ struct LivePlayer: UIViewControllerRepresentable {
             active = new
             if !new {
                 left = .now
-                wasPlaying = player.timeControlStatus != .paused
                 return
             }
             guard let away = left.map({ Date.now.timeIntervalSince($0) }), let stream, !inPicture else { return }
             left = nil
             if away > Self.awayFor, player.timeControlStatus == .paused {
                 // After this update: it changes what the screen shows.
-                let paused = !wasPlaying
-                Task { self.lost(stream, paused: paused) }
-            } else if wasPlaying {
+                Task { self.lost(stream, paused: self.paused) }
+            } else if !paused {
                 player.play()
             }
         }

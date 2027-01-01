@@ -166,6 +166,8 @@ struct WatchView: View {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
+            // The player's own full screen may cover this too: still watching.
+            guard model.watching == nil else { return }
             ScreenTurning.allow(false)
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -193,7 +195,7 @@ struct WatchView: View {
         ZStack {
             LivePlayer(
                 stream: model.stream, title: model.watching?.name ?? "Live TV",
-                subtitle: model.watching?.onNow(.now)?.title, active: scenePhase != .background
+                subtitle: model.watching?.onNow(.now)?.title, active: scenePhase == .active
             ) { stream, paused in
                 Task { await model.lost(stream, paused: paused, app) }
             }
@@ -278,7 +280,7 @@ struct WatchView: View {
                     Label("Live TV acting up?", systemImage: "wrench.and.screwdriver.fill")
                 }
                 .buttonStyle(.bigQuiet)
-                if let message = model.busyMessage {
+                if let message = model.refusal ?? model.busyMessage {
                     NoticeBanner(text: message, symbol: "person.2.fill")
                 }
                 FamilySectionTitle(text: "Other channels", symbol: "list.bullet")

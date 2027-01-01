@@ -30,6 +30,8 @@ public final class FamilyWatchModel {
     /// What the player screen shows; nil while it's closed.
     public private(set) var watching: LiveChannel?
     public private(set) var phase: Phase = .idle
+    /// Why another channel was refused while this one plays on.
+    public private(set) var refusal: String?
 
     private let cache: ResponseCache
     private let now: @Sendable () -> Date
@@ -41,12 +43,15 @@ public final class FamilyWatchModel {
     private var startRun = 0
     private var starting: Task<LiveStart, any Error>?
     private var stopping: Task<Void, Never>?
-    private var recoveries: [Date] = []
+    /// Lost pictures in a row, and since when this one has played.
+    private var recoveries = 0
+    private var playingSince: Date?
 
     static let cacheKey = "family-livetv"
     /// Lost pictures are fetched again by themselves this often, then it's "Try again".
     static let maxRecoveries = 3
-    static let recoveryWindow: TimeInterval = 120
+    /// A picture that held this long wasn't part of the same trouble.
+    static let steadyAfter: TimeInterval = 180
 
     public init(
         cache: ResponseCache = .shared, pollEvery: Duration = .seconds(10), recoverAfter: Duration = .seconds(2),
@@ -139,9 +144,11 @@ public final class FamilyWatchModel {
 
     /// Opens a channel, or switches to it.
     public func watch(_ channel: LiveChannel, _ context: any GatewayContext) async {
-        recoveries = []
+        let before = watching.flatMap { old in stream.map { (old, $0) } }
+        recoveries = 0
+        refusal = nil
         watching = channel
-        await start(channel, as: .starting, context)
+        await start(channel, as: .starting, before: before, context)
     }
 
     /// "Try again" and "Keep watching".
@@ -160,12 +167,12 @@ public final class FamilyWatchModel {
             phase = .ended
             return
         }
-        recoveries = recoveries.filter { date.timeIntervalSince($0) < Self.recoveryWindow }
-        guard recoveries.count < Self.maxRecoveries else {
+        if let playingSince, date.timeIntervalSince(playingSince) >= Self.steadyAfter { recoveries = 0 }
+        guard recoveries < Self.maxRecoveries else {
             phase = .failed("\(channel.name) keeps stopping. Try again in a minute, or try another channel.")
             return
         }
-        recoveries.append(date)
+        recoveries += 1
         await start(channel, as: .recovering, context)
     }
 
@@ -176,6 +183,7 @@ public final class FamilyWatchModel {
         starting?.cancel()
         starting = nil
         watching = nil
+        refusal = nil
         phase = .idle
         guard let client = context.client else { return }
         let before = stopping
@@ -186,7 +194,12 @@ public final class FamilyWatchModel {
         }
     }
 
-    private func start(_ channel: LiveChannel, as shown: Phase, _ context: any GatewayContext) async {
+    /// `before`: what played until now. The server keeps it going when it says
+    /// no to the new channel, so the phone goes back to it.
+    private func start(
+        _ channel: LiveChannel, as shown: Phase, before: (LiveChannel, LiveStart)? = nil,
+        _ context: any GatewayContext
+    ) async {
         guard let client = context.client else { return }
         startRun += 1
         let run = startRun
@@ -202,6 +215,7 @@ public final class FamilyWatchModel {
             guard run == startRun else { return }
             context.noteSuccess()
             starting = nil
+            playingSince = now()
             phase = .playing(stream)
         } catch {
             guard run == startRun else { return }
@@ -211,7 +225,14 @@ public final class FamilyWatchModel {
                 return
             }
             context.note(apiError)
-            phase = .failed(Self.message(apiError, channel))
+            let message = Self.message(apiError, channel)
+            if let before, case .server(let status, _, _) = apiError, [404, 409, 429].contains(status) {
+                watching = before.0
+                refusal = message
+                phase = .playing(before.1)
+            } else {
+                phase = .failed(message)
+            }
             if case .server(409, _, _) = apiError { await refresh(context) }
         }
     }

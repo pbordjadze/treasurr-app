@@ -138,6 +138,36 @@ struct FamilyWatchTests {
         guard case .playing = model.phase else { Issue.record("\(model.phase)"); return }
     }
 
+    @Test func aSteadyPictureStartsTheCountAgain() async throws {
+        let calls = Counter()
+        let clock = Counter()
+        let context = FakeContext(FakeGateway { _, _, _ in Self.started(calls.next()) })
+        // Every look at the clock is 200 s later: each picture held for a while.
+        let model = model(now: { Date(timeIntervalSince1970: 1_790_000_000 + Double(clock.next()) * 200) })
+        await model.watch(Self.channel, context)
+        for _ in 0..<6 {
+            await model.lost(try #require(model.stream), context)
+        }
+        #expect(model.stream != nil)
+    }
+
+    @Test func aRefusedSwitchKeepsTheChannel() async throws {
+        let posts = Counter()
+        let context = FakeContext(FakeGateway { method, _, _ in
+            guard method == "POST" else { return Self.board(#","busy":{"reason":"watching","channels":["c1"]}"#) }
+            return posts.next() == 1 ? Self.started(1) : .body(409, #"{"error":{"code":"in_use","message":""}}"#)
+        })
+        let model = model()
+        await model.watch(Self.channel, context)
+        let stream = try #require(model.stream)
+        await model.watch(LiveChannel(id: "c2", name: "Goal TV"), context)
+        #expect(model.watching?.id == "c1")
+        #expect(model.stream == stream)
+        #expect(model.refusal == "Someone else is watching, so you can't watch this right now.")
+        model.stop(context)
+        #expect(model.refusal == nil)
+    }
+
     @Test func endsAfterHours() async {
         let context = FakeContext(FakeGateway { _, _, _ in Self.started(1, ends: "2026-01-01T00:00:00Z") })
         let model = model()
