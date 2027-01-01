@@ -2,10 +2,11 @@
 """The App Store Connect side of a TestFlight upload (.github/workflows/testflight.yml).
 
     app_store_connect.py identifier <bundle id> <name>   register the bundle id if it's missing
+    app_store_connect.py capabilities <bundle id> <file> turn on what an entitlements file needs
     app_store_connect.py owner <bundle id>               make sure the owner gets every build, or
                                                          stop, saying why, if the app has no record
 
-Both can run again safely. `owner` keeps one internal group, "Owner", holding only the account
+All of them can run again safely. `owner` keeps one internal group, "Owner", holding only the account
 holder: internal testers get each build once Apple has processed it, without Beta App Review.
 Nobody else is ever added here. No name or address is printed, because the logs are public.
 
@@ -15,6 +16,7 @@ Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and the `cryptography` package (ES25
 import base64
 import json
 import os
+import plistlib
 import re
 import sys
 import time
@@ -24,6 +26,11 @@ import urllib.request
 
 API = "https://api.appstoreconnect.apple.com/v1"
 GROUP = "Owner"
+# The capability Apple wants on the bundle id for each entitlement the apps use.
+CAPABILITIES = {
+    "aps-environment": "PUSH_NOTIFICATIONS",
+    "com.apple.developer.associated-domains": "ASSOCIATED_DOMAINS",
+}
 
 
 class APIError(Exception):
@@ -90,6 +97,26 @@ def ensure_identifier(client, identifier, name):
     print(f"Registered {identifier}.")
 
 
+def ensure_capabilities(client, identifier, path):
+    with open(path, "rb") as file:
+        entitlements = plistlib.load(file)
+    unknown = sorted(set(entitlements) - set(CAPABILITIES))
+    if unknown:
+        raise APIError(f"{path} has {', '.join(unknown)}: add it to CAPABILITIES in this script")
+    found = client.call("GET", "/bundleIds", query={"filter[identifier]": identifier, "limit": 200})["data"]
+    bundle = next(item["id"] for item in found if item["attributes"]["identifier"] == identifier)
+    on = {c["attributes"]["capabilityType"]
+          for c in client.call("GET", f"/bundleIds/{bundle}/bundleIdCapabilities")["data"]}
+    for entitlement in entitlements:
+        capability = CAPABILITIES[entitlement]
+        if capability not in on:
+            client.call("POST", "/bundleIdCapabilities", {"data": {
+                "type": "bundleIdCapabilities",
+                "attributes": {"capabilityType": capability},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle}}}}})
+            print(f"Turned on {capability} for {identifier}.")
+
+
 def find_app(client, identifier):
     for app in client.call("GET", "/apps", query={"filter[bundleId]": identifier})["data"]:
         if app["attributes"]["bundleId"] == identifier:
@@ -130,6 +157,9 @@ def main(arguments):
     match arguments:
         case ["identifier", identifier, name]:
             ensure_identifier(client, identifier, name)
+        case ["capabilities", identifier, path]:
+            ensure_capabilities(client, identifier, path)
+            print(f"{identifier} has the capabilities it needs.")
         case ["owner", identifier]:
             ensure_owner(client, find_app(client, identifier))
             print(f"The owner gets every build of {identifier}.")
