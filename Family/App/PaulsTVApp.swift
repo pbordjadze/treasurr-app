@@ -1,5 +1,6 @@
 import SwiftUI
 import TreasurrKit
+import UserNotifications
 
 @main
 struct PaulsTVApp: App {
@@ -15,6 +16,11 @@ struct PaulsTVApp: App {
         WindowGroup {
             FamilyRoot()
                 .environment(model)
+                .onAppear {
+                    PhoneNotifications.shared.onOpen = { [model] kind in
+                        if kind == "livetv" { model.tab = .liveTV }
+                    }
+                }
                 .task(id: model.account?.token) {
                     guard let client = model.client, let token = await PhoneNotifications.shared.tokenIfAllowed() else { return }
                     try? await client.familyRegisterPhone(token: token)
@@ -29,13 +35,38 @@ struct PaulsTVApp: App {
     }
 }
 
-/// What only the app itself hears: Apple's answer about notifications.
-final class PaulsTVDelegate: ScreenTurning {
+/// What only the app itself hears: Apple's answers about notifications, and the
+/// ones that arrive while it's open or are tapped.
+final class PaulsTVDelegate: ScreenTurning, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        PhoneNotifications.shared.answer(deviceToken.map { String(format: "%02x", $0) }.joined())
+        PhoneNotifications.shared.answer(.token(deviceToken.map { String(format: "%02x", $0) }.joined()))
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
-        PhoneNotifications.shared.answer(nil)
+        PhoneNotifications.shared.answer(.noAnswer)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        if let kind = response.notification.request.content.userInfo["kind"] as? String {
+            Task { @MainActor in PhoneNotifications.shared.open(kind) }
+        }
+        completionHandler()
     }
 }

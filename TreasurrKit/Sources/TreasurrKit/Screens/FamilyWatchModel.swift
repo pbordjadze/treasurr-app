@@ -1,6 +1,14 @@
 import Foundation
 import Observation
 
+/// Where notifications to this phone go, if anywhere.
+public enum PhoneToken: Sendable, Equatable {
+    case token(String)
+    /// Its owner doesn't allow them.
+    case refused
+    case noAnswer
+}
+
 /// Live TV in Paul's TV: the channel list, and the one channel this phone plays.
 /// One connection is shared by everyone, so the list also says when somebody
 /// else has it. Anyone can join the channel that's on.
@@ -151,13 +159,15 @@ public final class FamilyWatchModel {
         }
     }
 
-    /// Asks to be told when Live TV is free. `token` is Apple's for this phone;
-    /// nil when its owner doesn't allow notifications.
-    public func tellMe(token: String?, _ context: any GatewayContext) async {
+    /// Asks to be told when Live TV is free.
+    public func tellMe(_ phone: PhoneToken, _ context: any GatewayContext) async {
         guard let client = context.client else { return }
-        guard let token else {
+        guard case .token(let token) = phone else {
             outcome = WriteOutcome(
-                message: "Notifications are off. Turn them on in Settings, under Notifications, Paul's TV.", succeeded: false)
+                message: phone == .refused
+                    ? "Notifications are off. Turn them on in Settings, under Notifications, Paul's TV."
+                    : "Notifications aren't working right now. Try again in a minute.",
+                succeeded: false)
             return
         }
         await change(to: true, "We'll tell you when Live TV is free", context) {

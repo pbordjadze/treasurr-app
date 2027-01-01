@@ -100,7 +100,7 @@ private struct TellMeButton: View {
                 Button {
                     asking = true
                     Task {
-                        await model.tellMe(token: await PhoneNotifications.shared.ask(), app)
+                        await model.tellMe(await PhoneNotifications.shared.ask(), app)
                         asking = false
                     }
                 } label: {

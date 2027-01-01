@@ -22,12 +22,12 @@ struct FamilyHomeView: View {
     var body: some View {
         // Always a TabView, so Home isn't rebuilt (losing its place) when
         // Live TV turns up; without Live TV the tab bar is hidden.
-        TabView {
-            Tab("Home", systemImage: "house.fill") {
+        TabView(selection: Binding { app.tab } set: { app.tab = $0 }) {
+            Tab("Home", systemImage: "house.fill", value: FamilyAppModel.Tab.home) {
                 homeTab
             }
             if home.hasLiveTV {
-                Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right") {
+                Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
                     LiveTVTab(watch: watch, channels: channels, help: help, replay: replay)
                 }
             }

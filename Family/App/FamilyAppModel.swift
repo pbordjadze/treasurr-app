@@ -15,6 +15,13 @@ final class FamilyAppModel {
     /// Set when an invite is opened while someone is signed in already.
     var alreadySignedIn = false
 
+    enum Tab: Hashable {
+        case home, liveTV
+    }
+
+    /// The tab that shows. A notification can open one.
+    var tab = Tab.home
+
     /// Paul's TV itself, or Treasurr showing Paul what it looks like (its own
     /// Keychain item; Treasurr's cache and poster loader are left alone).
     enum Role {
@@ -99,6 +106,7 @@ final class FamilyAppModel {
     func forget(notice: String?) {
         Keychain.delete(service: Self.service(role), account: Self.keychainAccount)
         account = nil
+        tab = .home
         self.notice = notice
         UserDefaults.standard.removeObject(forKey: FamilyHomeModel.seenKey)
         guard role == .app else { return }
