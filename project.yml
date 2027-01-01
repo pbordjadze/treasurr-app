@@ -96,7 +96,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: "Scan the code Paul sends you to join Paul's TV."
         # The server for "Sign in with your TV account" (FAMILY_SERVER_URL, set
-        # by the TestFlight build from a repository variable; empty otherwise).
+        # by the TestFlight build from a repository secret; empty otherwise).
         PaulsTVServer: $(FAMILY_SERVER_URL)
         CFBundleURLTypes:
           - CFBundleURLName: com.pbordjadze.paulstv

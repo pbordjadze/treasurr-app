@@ -1,0 +1,201 @@
+name: TestFlight
+
+# Signs Treasurr, Paul's TV or both, and uploads them to TestFlight. It only runs when asked:
+# Actions > TestFlight > Run workflow, on main. Without "Upload" it stops after Apple has checked
+# the signed app. The owner gets each build a few minutes after Apple processes it, without
+# review. Giving a build to anyone else is done in App Store Connect.
+#
+# Signing is Apple's cloud signing with an App Store Connect API key (Admin role), so there is no
+# certificate or profile to keep. The archive is built unsigned and signed on export.
+#
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's text), APPLE_TEAM_ID, and
+# FAMILY_SERVER_URL (the gateway's address, for Paul's TV). The address is a secret because this
+# repository's logs are public. For the same reason no log or app file is kept as an artifact.
+#
+# First time for an app: run it once with "Register only", then make the app's record in App Store
+# Connect (Apps > + > New App), which Apple's API can't do.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [both, Treasurr, PaulsTV]
+        default: both
+      upload:
+        description: Upload to TestFlight (otherwise sign and check only)
+        type: boolean
+        default: false
+      register_only:
+        description: Register only (the bundle IDs, before an app's first build)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # pipefail
+
+env:
+  ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+  ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+
+jobs:
+  prepare:
+    name: Check the setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - name: From main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::TestFlight builds come from main only"
+          exit 1
+      - uses: actions/checkout@v5
+      - name: Choose the apps
+        id: apps
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          apps = [
+              {"scheme": "Treasurr", "bundle": "com.pbordjadze.treasurr", "name": "Treasurr"},
+              {"scheme": "PaulsTV", "bundle": "com.pbordjadze.paulstv", "name": "Pauls TV"},
+          ]
+          wanted = os.environ["APP"]
+          print("apps=" + json.dumps([a for a in apps if wanted in ("both", a["scheme"])]))
+          PY
+      - name: Check the secrets
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FAMILY_SERVER_URL: ${{ secrets.FAMILY_SERVER_URL }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID FAMILY_SERVER_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+      - name: Check App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPS: ${{ steps.apps.outputs.apps }}
+          REGISTER_ONLY: ${{ inputs.register_only }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          asc() { "$RUNNER_TEMP/venv/bin/python" ci/app_store_connect.py "$@"; }
+          echo "$APPS" | jq -r '.[] | [.bundle, .name] | @tsv' > "$RUNNER_TEMP/apps.tsv"
+          while IFS=$'\t' read -r bundle name; do
+            asc identifier "$bundle" "$name"
+          done < "$RUNNER_TEMP/apps.tsv"
+          if [ "$REGISTER_ONLY" = true ]; then exit 0; fi
+          while IFS=$'\t' read -r bundle name; do
+            asc owner "$bundle"
+          done < "$RUNNER_TEMP/apps.tsv"
+
+  upload:
+    name: ${{ matrix.app.scheme }}
+    needs: prepare
+    if: ${{ !inputs.register_only }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # the account's Mac runners are shared with the other apps
+      matrix:
+        app: ${{ fromJSON(needs.prepare.outputs.apps) }}
+    env:
+      SCHEME: ${{ matrix.app.scheme }}
+      # 12.1, then 12.2 for a re-run: every upload needs a new build number.
+      BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: ci/xcode.sh
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Archive (unsigned)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FAMILY_SERVER_URL: ${{ secrets.FAMILY_SERVER_URL }}
+        run: |
+          SETTINGS=(CURRENT_PROJECT_VERSION="$BUILD" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO)
+          if [ "$SCHEME" = PaulsTV ]; then SETTINGS+=(FAMILY_SERVER_URL="$FAMILY_SERVER_URL"); fi
+          xcodebuild archive -project Treasurr.xcodeproj -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" -quiet "${SETTINGS[@]}"
+          PLIST="$RUNNER_TEMP/app.xcarchive/Products/Applications/$SCHEME.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PLIST")" = "$BUILD"
+          if [ "$SCHEME" = PaulsTV ]; then
+            test "$(/usr/libexec/PlistBuddy -c 'Print PaulsTVServer' "$PLIST")" = "$FAMILY_SERVER_URL"
+          fi
+      - name: Sign, check and upload
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          # altool looks for the key in ~/private_keys by this name. It is rebuilt from its base64
+          # alone, because a key pasted on a phone can lose its line breaks.
+          KEY="$HOME/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY"' EXIT
+          mkdir -p "$HOME/private_keys"
+          umask 077
+          {
+            echo "-----BEGIN PRIVATE KEY-----"
+            printf '%s' "$ASC_KEY_P8" | sed -e 's/-----[A-Z ]*-----//g' | tr -d ' \t\r\n' | fold -w 64
+            echo
+            echo "-----END PRIVATE KEY-----"
+          } > "$KEY"
+          openssl pkey -in "$KEY" -noout || { echo "::error::ASC_KEY_P8 isn't a private key: paste the whole .p8 file"; exit 1; }
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          IPA=$(ls "$RUNNER_TEMP"/export/*.ipa)
+
+          # The sign-in lives in the Keychain, which needs the app's identifier in its signature.
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa"
+          SIGNED=$(codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/$SCHEME.app" 2>/dev/null)
+          if [[ "$SIGNED" != *application-identifier* ]]; then
+            echo "::error::The signed app has no application identifier"
+            exit 1
+          fi
+
+          # altool can exit 0 after a failure, so its words are checked too.
+          xcrun altool --validate-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 \
+            | tee "$RUNNER_TEMP/validate.log"
+          grep -qiE 'No errors validating|successfully' "$RUNNER_TEMP/validate.log"
+          if [ "$UPLOAD" != true ]; then exit 0; fi
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 \
+            | tee "$RUNNER_TEMP/upload.log"
+          grep -qiE 'No errors uploading|UPLOAD SUCCEEDED' "$RUNNER_TEMP/upload.log"
