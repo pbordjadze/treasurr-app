@@ -54,6 +54,7 @@ struct LiveFilterPicker: View {
             .frame(maxWidth: .infinity, minHeight: 72)
             .padding(.horizontal, 4)
             .background(on ? LiveTheme.steel : LiveTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? LiveTheme.accent : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -71,6 +72,7 @@ struct LiveFilterPicker: View {
         case "golf": "figure.golf"
         case "racing": "flag.checkered"
         case "fighting": "figure.boxing"
+        case "darts": "target"
         case "cricket": "cricket.ball.fill"
         case "rugby": "figure.rugby"
         default: "sportscourt.fill"
@@ -88,7 +90,6 @@ struct LeagueCard: View {
     @Environment(FamilyAppModel.self) private var app
     @State private var all = false
     @State private var picked: LiveGame?
-    @State private var problem: String?
 
     private static let short = 4
 
@@ -120,11 +121,6 @@ struct LeagueCard: View {
         }
         .background(LiveTheme.card)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .alert("That didn't work", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {
-            Button("OK") {}
-        } message: {
-            Text(problem ?? "")
-        }
         .confirmationDialog(
             "Reserve Live TV for \(picked?.name ?? "this")?",
             isPresented: Binding { picked != nil } set: { if !$0 { picked = nil } },
@@ -133,9 +129,8 @@ struct LeagueCard: View {
             Button("Reserve") {
                 Task {
                     guard let channel = model.channel(of: game) else { return }
-                    if await !reservations.reserve(game.programme, on: channel, app) {
-                        problem = reservations.outcome?.message
-                    }
+                    // The tab says how it went.
+                    _ = await reservations.reserve(game.programme, on: channel, app)
                 }
             }
         } message: { _ in

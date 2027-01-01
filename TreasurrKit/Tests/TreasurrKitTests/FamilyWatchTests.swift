@@ -44,8 +44,9 @@ struct FamilyWatchTests {
 
     @Test func saysWhenSomeoneElseWatches() async {
         let calls = Counter()
-        let context = FakeContext(FakeGateway { _, _, _ in
-            switch calls.next() {
+        let context = FakeContext(FakeGateway { _, path, _ in
+            if path.hasSuffix("games") { return .body(200, #"{"games":[]}"#) }
+            return switch calls.next() {
             case 1: Self.board(#","busy":{"reason":"watching","channels":["c2"]}"#)
             case 2: Self.board(#","busy":{"reason":"recording","channels":["c1"]}"#)
             case 3: Self.board(#","busy":{"reason":"testing","channels":[]}"#)

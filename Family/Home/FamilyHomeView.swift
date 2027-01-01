@@ -100,6 +100,8 @@ struct FamilyHomeView: View {
             }
             .background(NavyBackground())
             .toolbar(home.hasLiveTV ? .visible : .hidden, for: .tabBar)
+            .toolbarBackground(Theme.bar, for: .tabBar)
+            .toolbarBackgroundVisibility(.visible, for: .tabBar)
             .refreshable { await refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

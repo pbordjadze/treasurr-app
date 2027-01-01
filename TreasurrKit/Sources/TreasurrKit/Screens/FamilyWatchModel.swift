@@ -52,7 +52,7 @@ public final class FamilyWatchModel {
     /// kept, so they move on even when the list is the same as before.
     private var checkedAt: Date
     private var allGames: [LiveGame] = []
-    private var gamesAt: Date?
+    private var gamesDue = Date.distantPast
 
     private let cache: ResponseCache
     private let now: @Sendable () -> Date
@@ -163,9 +163,14 @@ public final class FamilyWatchModel {
 
     /// The guide changes slowly. Without an answer the last games stay.
     private func refreshGames(_ client: APIClient) async {
-        guard !unavailable, gamesAt.map({ checkedAt.timeIntervalSince($0) > 600 }) ?? true else { return }
-        gamesAt = checkedAt
-        if let games = try? await client.familyLiveGames() { allGames = games }
+        guard !unavailable, checkedAt >= gamesDue else { return }
+        do {
+            allGames = try await client.familyLiveGames()
+            gamesDue = checkedAt.addingTimeInterval(600)
+        } catch {
+            // Cut short by leaving the tab: at once when it's back.
+            if APIError.from(error) != nil { gamesDue = checkedAt.addingTimeInterval(60) }
+        }
     }
 
     /// Reads the list every few seconds until the task is cancelled, so it

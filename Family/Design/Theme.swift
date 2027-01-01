@@ -11,13 +11,16 @@ enum ThisDevice {
 /// Paul's colors: dark blue. The app is always dark, so white
 /// text sits on navy everywhere and contrast stays high.
 enum Theme {
-    static let navy = Color(red: 0.039, green: 0.098, blue: 0.247)
-    static let deep = Color(red: 0.020, green: 0.051, blue: 0.141)
-    static let blue = Color(red: 0.078, green: 0.196, blue: 0.459)
+    static let navy = Color(red: 0.024, green: 0.059, blue: 0.169)
+    static let deep = Color(red: 0.012, green: 0.031, blue: 0.102)
+    static let blue = Color(red: 0.141, green: 0.314, blue: 0.706)
     static let bright = Color(red: 0.247, green: 0.459, blue: 0.937)
     static let sky = Color(red: 0.710, green: 0.800, blue: 1.0)
     static let gold = Color(red: 1.0, green: 0.788, blue: 0.341)
     static let mint = Color(red: 0.392, green: 0.890, blue: 0.639)
+
+    /// Behind the tabs.
+    static let bar = Color(red: 0.016, green: 0.039, blue: 0.118)
 
     /// Cards and fields on the navy background.
     static let card = Color.white.opacity(0.08)
@@ -26,7 +29,7 @@ enum Theme {
 
     static var gradient: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.067, green: 0.161, blue: 0.392), navy, deep],
+            colors: [Color(red: 0.039, green: 0.102, blue: 0.271), navy, deep],
             startPoint: .top, endPoint: .bottom)
     }
 }
@@ -37,7 +40,7 @@ enum LiveTheme {
     static let bar = Color(red: 0.094, green: 0.094, blue: 0.125)
     static let card = Color(red: 0.188, green: 0.188, blue: 0.251)
     static let notice = Color(red: 0.125, green: 0.125, blue: 0.251)
-    static let steel = Color(red: 0.220, green: 0.443, blue: 0.624)
+    static let steel = Color(red: 0.122, green: 0.337, blue: 0.549)
     static let accent = Color(red: 0.561, green: 0.733, blue: 0.878)
     static let live = Color(red: 0.776, green: 0.184, blue: 0.184)
 }

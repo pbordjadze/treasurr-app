@@ -109,9 +109,9 @@ private struct HowItWorksStep: View {
         HStack(alignment: .top, spacing: 14) {
             Text("\(number)")
                 .font(.headline)
-                .foregroundStyle(Theme.navy)
+                .foregroundStyle(.white)
                 .frame(width: badge, height: badge)
-                .background(Theme.sky, in: Circle())
+                .background(Theme.blue, in: Circle())
             Text(text)
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
