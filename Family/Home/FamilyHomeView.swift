@@ -10,6 +10,7 @@ struct FamilyHomeView: View {
     @State private var home = FamilyHomeModel()
     @State private var channels = FamilyChannelsModel()
     @State private var help = FamilyHelpModel()
+    @State private var watch = FamilyWatchModel()
     /// Recordings to watch from the start, on Live TV (A26).
     @State private var replay = ReplayModel(route: .family)
     @State private var selected: FamilyTitle?
@@ -21,13 +22,13 @@ struct FamilyHomeView: View {
     var body: some View {
         // Always a TabView, so Home isn't rebuilt (losing its place) when
         // Live TV turns up; without Live TV the tab bar is hidden.
-        TabView {
-            Tab("Home", systemImage: "house.fill") {
+        TabView(selection: Binding { app.tab } set: { app.tab = $0 }) {
+            Tab("Home", systemImage: "house.fill", value: FamilyAppModel.Tab.home) {
                 homeTab
             }
             if home.hasLiveTV {
-                Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right") {
-                    LiveTVTab(channels: channels, help: help, replay: replay)
+                Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
+                    LiveTVTab(watch: watch, channels: channels, help: help, replay: replay)
                 }
             }
         }
@@ -53,6 +54,7 @@ struct FamilyHomeView: View {
             home.restore()
             channels.restore()
             replay.restore()
+            watch.restore()
             guard scenePhase == .active else { return }
             await refresh()
         }

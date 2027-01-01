@@ -13,6 +13,8 @@ struct LineupView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @State private var holds = LiveHoldsModel()
+    @State private var people = FamilyPeopleModel()
     @State private var adding = false
     @State private var preview: ChannelPreviewTarget?
     @State private var removing: LineupRule?
@@ -58,6 +60,9 @@ struct LineupView: View {
                             Text("Nothing is recording. Recordings show here while they run, so you can watch them from the start.")
                         }
                     }
+                }
+                if !holds.unavailable {
+                    TakeOverSection(model: holds, people: people, canEdit: canEdit)
                 }
                 LineupApplySection(model: model, canEdit: canEdit)
                 if !model.broken.isEmpty {
@@ -139,11 +144,18 @@ struct LineupView: View {
                 await model.refresh(app)
                 await requests.refresh(app)
                 await replay.refresh(app)
+                await holds.refresh(app)
             }
             .task(id: scenePhase) {
                 model.restore()
                 guard scenePhase == .active else { return }
                 await model.refresh(app)
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                people.restore()
+                await people.refresh(app)
+                await holds.poll(app)
             }
             .task(id: scenePhase) {
                 // Where each Replay channel is, every few seconds while this shows.
@@ -155,6 +167,7 @@ struct LineupView: View {
                 await model.follow(app)
             }
             .outcomeToast(model.outcome)
+            .outcomeToast(holds.outcome)
         }
     }
 

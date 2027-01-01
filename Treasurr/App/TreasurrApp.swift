@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct TreasurrApp: App {
+    @UIApplicationDelegateAdaptor(ScreenTurning.self) private var turning
     @State private var model = AppModel()
 
     init() {

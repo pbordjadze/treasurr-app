@@ -1,10 +1,12 @@
 import SwiftUI
 import TreasurrKit
 
-/// The Live TV tab, for people with Live TV in Jellyfin: what's recording
-/// now (to watch from the start, A26), "Live TV acting up?", asking for a
-/// channel, and their channel requests with Paul's replies.
+/// The Live TV tab, for people with Live TV in Jellyfin: the channels to
+/// watch right here, what's recording now (to watch from the start, A26),
+/// "Live TV acting up?", asking for a channel, and their channel requests with
+/// Paul's replies.
 struct LiveTVTab: View {
+    let watch: FamilyWatchModel
     let channels: FamilyChannelsModel
     let help: FamilyHelpModel
     let replay: ReplayModel
@@ -13,8 +15,11 @@ struct LiveTVTab: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var asking = false
     @State private var helping = false
+    @State private var reserving = false
+    @State private var reservations = ReservationsModel()
 
-    init(channels: FamilyChannelsModel, help: FamilyHelpModel, replay: ReplayModel) {
+    init(watch: FamilyWatchModel, channels: FamilyChannelsModel, help: FamilyHelpModel, replay: ReplayModel) {
+        self.watch = watch
         self.channels = channels
         self.help = help
         self.replay = replay
@@ -27,6 +32,12 @@ struct LiveTVTab: View {
                     // Only while something records: it's the thing to do now.
                     if !replay.unavailable, !replay.recordings.isEmpty {
                         FamilyReplaySection(model: replay)
+                    }
+                    if !watch.unavailable {
+                        WatchSection(model: watch)
+                        ReservationsSection(model: reservations, channels: watch.channels) {
+                            reserving = true
+                        }
                     }
                     VStack(spacing: 12) {
                         Button {
@@ -73,10 +84,43 @@ struct LiveTVTab: View {
             .refreshable {
                 await channels.refresh(app)
                 await replay.refresh(app)
+                await watch.refresh(app)
+                await reservations.refresh(app)
+            }
+            .toolbar {
+                // The list of channels is long, and the help below it far away.
+                if !watch.unavailable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Help") { helping = true }
+                            .font(.headline)
+                            .accessibilityLabel("Live TV acting up?")
+                    }
+                }
             }
             .familyBar()
         }
         .outcomeToast(replay.outcome)
+        .task(id: scenePhase) {
+            // Who's watching, so a channel opens up when they stop.
+            guard scenePhase == .active else { return }
+            await watch.poll(app)
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await reservations.poll(app)
+        }
+        .outcomeToast(reservations.outcome)
+        .outcomeToast(watch.outcome)
+        .sheet(isPresented: $reserving) {
+            ReserveView(model: reservations, channels: watch.channels)
+        }
+        .fullScreenCover(isPresented: Binding {
+            watch.watching != nil
+        } set: { shown in
+            if !shown { watch.stop(app) }
+        }) {
+            WatchView(model: watch, help: help)
+        }
         .task(id: scenePhase) {
             // Where their TV is, every few seconds while this shows.
             guard scenePhase == .active else { return }
