@@ -1,0 +1,12 @@
+{"title": "Sherlock Holmes", "alternateTitles": [], "sortTitle": "sherlock holmes", "status": "continuing", "ended": false,
+ "overview": "Follow a dysfunctional team of MI5 agents…", "previousAiring": "2026-10-01T01:00:00Z", "nextAiring": "2026-10-08T01:00:00Z",
+ "network": "Apple TV+", "airTime": "21:00",
+ "images": [{"coverType": "poster", "url": "/sonarr/MediaCover/12/poster.jpg?lastWrite=638300000000000000"}],
+ "seasons": [
+  {"seasonNumber": 0, "monitored": false, "statistics": {"episodeFileCount": 0, "episodeCount": 0, "totalEpisodeCount": 2, "sizeOnDisk": 0, "percentOfEpisodes": 0}},
+  {"seasonNumber": 5, "monitored": true, "statistics": {"episodeFileCount": 6, "episodeCount": 6, "totalEpisodeCount": 6, "sizeOnDisk": 12000000000, "percentOfEpisodes": 100}},
+  {"seasonNumber": 6, "monitored": true, "statistics": {"nextAiring": "2026-10-08T01:00:00Z", "episodeFileCount": 3, "episodeCount": 4, "totalEpisodeCount": 6, "sizeOnDisk": 6000000000, "percentOfEpisodes": 75}}],
+ "year": 2022, "path": "/media/TV/Sherlock Holmes", "qualityProfileId": 4, "seasonFolder": true, "monitored": true, "monitorNewItems": "all",
+ "runtime": 45, "tvdbId": 393264, "seriesType": "standard", "titleSlug": "slow-horses", "genres": ["Drama"], "tags": [],
+ "added": "2026-05-01T10:00:00Z", "statistics": {"seasonCount": 2, "episodeFileCount": 9, "episodeCount": 10, "totalEpisodeCount": 14, "sizeOnDisk": 18000000000, "percentOfEpisodes": 90},
+ "id": 12}

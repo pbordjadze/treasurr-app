@@ -1,0 +1,5 @@
+{"people": [
+  {"id": "0123456789abcdef0123456789abcdef", "name": "Viewer One", "liveTV": true, "remote": true, "seerr": true, "devices": 1},
+  {"id": "fedcba9876543210fedcba9876543210", "name": "Viewer Two", "liveTV": false, "remote": true, "seerr": false, "devices": 2},
+  {"id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Living Room", "liveTV": true, "remote": false, "seerr": false, "devices": 0}
+]}

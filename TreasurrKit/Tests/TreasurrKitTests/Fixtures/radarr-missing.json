@@ -1,0 +1,5 @@
+{"page": 1, "pageSize": 100, "sortKey": "movieMetadata.sortTitle", "sortDirection": "ascending", "totalRecords": 3, "records": [
+ {"title": "Zodiac", "year": 2007, "status": "released", "images": [{"coverType": "poster", "url": "/radarr/MediaCover/80/poster.jpg"}], "hasFile": false, "monitored": true, "isAvailable": true, "id": 80},
+ {"title": "Avatar: Fire and Ash", "year": 2025, "status": "announced", "digitalRelease": "2099-01-01T00:00:00Z", "images": [], "hasFile": false, "monitored": true, "isAvailable": false, "id": 81},
+ {"title": "Arrival", "year": 2016, "status": "released", "images": [], "hasFile": false, "monitored": true, "isAvailable": true, "id": 82}
+]}

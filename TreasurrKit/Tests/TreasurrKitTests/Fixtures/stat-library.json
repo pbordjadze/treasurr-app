@@ -1,0 +1,17 @@
+{
+ "asOf": "2026-10-04T18:11:46.582245461Z",
+ "stale": false,
+ "data": {
+  "movies": 250,
+  "series": 60,
+  "episodes": 1500,
+  "bytes": 3000000000000,
+  "movieBytes": 1000000000000,
+  "seriesBytes": 2000000000000,
+  "runtimeHours": 1200,
+  "movieHours": 400,
+  "seriesHours": 800,
+  "daysOfContent": 50,
+  "moviesWanted": 5
+ }
+}

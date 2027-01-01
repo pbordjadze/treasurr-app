@@ -1,0 +1,9 @@
+{"entries": [
+ {"time": "2026-10-05T19:42:10.481923511Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "qbit", "method": "POST", "path": "/api/v2/torrents/pause", "status": 200},
+ {"time": "2026-10-05T19:41:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "seerr", "method": "POST", "path": "/api/v1/request/41/approve", "status": 200},
+ {"time": "2026-10-05T19:40:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "seerr", "method": "POST", "path": "/api/v1/request", "status": 409},
+ {"time": "2026-10-05T19:39:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "sonarr", "method": "POST", "path": "/api/v3/command", "status": 0},
+ {"time": "2026-10-05T19:38:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "sonarr", "method": "PUT", "path": "/api/v3/episode/monitor", "status": 202},
+ {"time": "2026-10-05T19:37:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "gateway", "method": "POST", "path": "/v1/notes", "status": 201},
+ {"time": "2026-10-04T19:00:00Z", "device": "0a1b2c3d4e5f", "deviceName": "iPhone", "app": "gateway", "method": "DELETE", "path": "/v1/devices/77aa88bb99cc", "status": 204}
+]}

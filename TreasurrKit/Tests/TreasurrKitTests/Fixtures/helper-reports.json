@@ -1,0 +1,16 @@
+{"reports": [
+  {"id": "9f8e7d6c5b4a", "person": {"id": "0123456789abcdef0123456789abcdef", "name": "Viewer One"}, "problem": "buffering",
+   "status": "checking", "created": "2026-10-06T02:10:00Z", "findings": [], "actions": [], "suggestions": [], "fixed": false},
+  {"id": "1a2b3c4d5e6f", "person": {"id": "0123456789abcdef0123456789abcdef", "name": "Viewer One"}, "problem": "wontplay",
+   "note": "The news channel", "status": "done", "created": "2026-10-05T19:00:00Z", "finished": "2026-10-05T19:01:10Z",
+   "summary": "FFmpeg kept getting 404 from the provider for one channel; rebuilt the playlist.",
+   "likelyCause": "The provider moved the channel's stream address.",
+   "findings": ["FFmpeg: HTTP error 404 Not Found opening <url .ts>", "Load 2.1 on 48 cores"],
+   "actions": [{"name": "refresh_channels", "ok": true, "detail": "started the playlist rebuild"}],
+   "suggestions": [], "message": "Found it: that channel had moved. I fixed the list. Give it a minute, then try again.",
+   "fixed": true, "usage": {"inputTokens": 21000, "outputTokens": 1800, "calls": 3}},
+  {"id": "0f1e2d3c4b5a", "person": {"id": "fedcba9876543210fedcba9876543210", "name": "Viewer Two"}, "problem": "slow",
+   "status": "failed", "created": "2026-10-04T19:00:00Z", "finished": "2026-10-04T19:02:30Z", "findings": null,
+   "actions": null, "suggestions": null, "message": "Sorry, I couldn't finish checking. Paul has the details.",
+   "fixed": false, "error": "the check took too long"}
+]}

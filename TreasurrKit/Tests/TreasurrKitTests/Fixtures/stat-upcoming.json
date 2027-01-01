@@ -1,0 +1,118 @@
+{
+ "asOf": "2026-10-04T18:13:33.690636232Z",
+ "stale": false,
+ "data": [
+  {
+   "app": "radarr",
+   "title": "The Lost World",
+   "subtitle": "2026",
+   "date": "2026-10-06T00:00:00Z",
+   "kind": "digital",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "Sherlock Holmes",
+   "subtitle": "S06E04 · A Study in Scarlet",
+   "date": "2026-10-07T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "The Variety Hour UK",
+   "subtitle": "S08E06 · Episode 6",
+   "date": "2026-10-08T20:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "The Time Machine",
+   "subtitle": "S02E07 · The Sphinx",
+   "date": "2026-10-09T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "Sherlock Holmes",
+   "subtitle": "S06E05 · The Sign of Four",
+   "date": "2026-10-14T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "The Variety Hour UK",
+   "subtitle": "S08E07 · Episode 7",
+   "date": "2026-10-15T20:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "The Time Machine",
+   "subtitle": "S02E08 · The Eloi",
+   "date": "2026-10-16T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "Sherlock Holmes",
+   "subtitle": "S06E06 · The Final Problem",
+   "date": "2026-10-21T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "sonarr",
+   "title": "The Variety Hour UK",
+   "subtitle": "S08E08 · Episode 8",
+   "date": "2026-10-22T20:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "radarr",
+   "title": "The Haunted House",
+   "subtitle": "2026",
+   "date": "2026-10-23T00:00:00Z",
+   "kind": "physical",
+   "hasFile": true
+  },
+  {
+   "app": "sonarr",
+   "title": "The Time Machine",
+   "subtitle": "S02E09 · The Morlocks",
+   "date": "2026-10-23T04:00:00Z",
+   "kind": "episode",
+   "hasFile": false
+  },
+  {
+   "app": "radarr",
+   "title": "The Adventures of Prince Achmed",
+   "subtitle": "2026",
+   "date": "2026-11-02T00:00:00Z",
+   "kind": "physical",
+   "hasFile": true
+  },
+  {
+   "app": "radarr",
+   "title": "Steamboat Bill, Jr.",
+   "subtitle": "2025",
+   "date": "2026-11-03T00:00:00Z",
+   "kind": "physical",
+   "hasFile": true
+  },
+  {
+   "app": "radarr",
+   "title": "The Iliad",
+   "subtitle": "2026",
+   "date": "2026-11-15T00:00:00Z",
+   "kind": "digital",
+   "hasFile": true
+  }
+ ]
+}

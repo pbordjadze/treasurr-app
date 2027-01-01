@@ -1,0 +1,28 @@
+{"id": 95480, "backdropPath": "/9gP2jTq1ROh5dXJm8kCQHf6kE1y.jpg", "posterPath": "/dnpatlJrEPiDSn5fzgzvxtiSnMo.jpg",
+ "createdBy": [], "episodeRunTime": [45], "firstAirDate": "2022-04-01", "genres": [{"id": 18, "name": "Drama"}, {"id": 80, "name": "Crime"}],
+ "homepage": "", "inProduction": true, "languages": ["en"], "lastAirDate": "2026-10-01", "name": "Sherlock Holmes", "networks": [{"id": 2552, "name": "Apple TV+"}],
+ "numberOfEpisodes": 30, "numberOfSeasons": 5, "originCountry": ["GB"], "originalLanguage": "en", "originalName": "Sherlock Holmes",
+ "tagline": "", "overview": "Follow a dysfunctional team of MI5 agents—and their obnoxious boss…", "popularity": 120.1,
+ "seasons": [
+  {"airDate": "2022-03-31", "episodeCount": 2, "id": 1, "name": "Specials", "overview": "", "posterPath": null, "seasonNumber": 0},
+  {"airDate": "2022-04-01", "episodeCount": 6, "id": 2, "name": "Season 1", "overview": "", "posterPath": "/a.jpg", "seasonNumber": 1},
+  {"airDate": "2022-12-02", "episodeCount": 6, "id": 3, "name": "Season 2", "overview": "", "posterPath": "/b.jpg", "seasonNumber": 2},
+  {"airDate": "2023-11-29", "episodeCount": 6, "id": 4, "name": "Season 3", "overview": "", "posterPath": "/c.jpg", "seasonNumber": 3},
+  {"airDate": "2024-09-04", "episodeCount": 6, "id": 5, "name": "Season 4", "overview": "", "posterPath": "/d.jpg", "seasonNumber": 4},
+  {"airDate": "2025-09-24", "episodeCount": 6, "id": 6, "name": "Season 5", "overview": "", "posterPath": "/e.jpg", "seasonNumber": 5}],
+ "status": "Returning Series", "type": "Scripted", "voteAverage": 8.2, "voteCount": 700,
+ "credits": {"cast": [], "crew": []}, "externalIds": {"imdbId": "tt5875444", "tvdbId": 393264, "tvrageId": null},
+ "keywords": [], "watchProviders": [],
+ "mediaInfo": {"downloadStatus": [], "downloadStatus4k": [], "id": 54, "mediaType": "tv", "tmdbId": 95480, "tvdbId": 393264,
+  "status": 4, "status4k": 1, "externalServiceId": 12, "jellyfinMediaId": "1f2e3d4c5b6a79880f1e2d3c4b5a6978",
+  "seasons": [
+   {"id": 70, "seasonNumber": 1, "status": 5, "status4k": 1},
+   {"id": 71, "seasonNumber": 2, "status": 5, "status4k": 1},
+   {"id": 72, "seasonNumber": 3, "status": 1, "status4k": 1}],
+  "requests": [
+   {"id": 40, "status": 2, "type": "tv", "is4k": false, "createdAt": "2026-10-03T08:00:00.000Z",
+    "seasons": [{"id": 90, "seasonNumber": 3, "status": 2}], "requestedBy": {"id": 1, "displayName": "alex"}},
+   {"id": 38, "status": 3, "type": "tv", "is4k": false, "createdAt": "2026-09-01T08:00:00.000Z",
+    "seasons": [{"id": 88, "seasonNumber": 4, "status": 3}], "requestedBy": {"id": 4, "displayName": "jo"}},
+   {"id": 37, "status": 2, "type": "tv", "is4k": true, "createdAt": "2026-09-01T08:00:00.000Z",
+    "seasons": [{"id": 87, "seasonNumber": 5, "status": 2}], "requestedBy": {"id": 1, "displayName": "alex"}}]}}

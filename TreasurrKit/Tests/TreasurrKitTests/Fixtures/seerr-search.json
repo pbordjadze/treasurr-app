@@ -1,0 +1,22 @@
+{"page": 1, "totalPages": 3, "totalResults": 52, "results": [
+ {"id": 27205, "mediaType": "movie", "adult": false, "genreIds": [28, 878, 12], "originalLanguage": "en",
+  "originalTitle": "Inception", "overview": "Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets…",
+  "popularity": 83.95, "releaseDate": "2010-07-15", "title": "Inception", "video": false, "voteAverage": 8.37, "voteCount": 36512,
+  "backdropPath": "/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg", "posterPath": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
+  "mediaInfo": {"downloadStatus": [], "downloadStatus4k": [], "id": 12, "mediaType": "movie", "tmdbId": 27205, "tvdbId": null,
+   "imdbId": null, "status": 5, "status4k": 1, "createdAt": "2026-05-01T10:00:00.000Z", "updatedAt": "2026-05-02T08:12:41.000Z",
+   "lastSeasonChange": "2026-05-01T10:00:00.000Z", "mediaAddedAt": "2026-05-02T08:12:41.000Z", "serviceId": 0, "serviceId4k": null,
+   "externalServiceId": 3, "externalServiceId4k": null, "externalServiceSlug": "inception-27205", "externalServiceSlug4k": null,
+   "ratingKey": null, "ratingKey4k": null, "jellyfinMediaId": "6c8a8e0f6f1e4c0e9b1a3d5f7e9c1b2a", "jellyfinMediaId4k": null,
+   "serviceUrl": "http://127.0.0.1:13977/radarr/movie/inception-27205"}},
+ {"id": 1396, "mediaType": "tv", "firstAirDate": "2008-01-20", "name": "Breaking Bad", "originalName": "Breaking Bad",
+  "originCountry": ["US"], "originalLanguage": "en", "genreIds": [18, 80], "overview": "Walter White, a New Mexico chemistry teacher…",
+  "popularity": 410.2, "voteAverage": 8.9, "voteCount": 15000,
+  "backdropPath": "/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg", "posterPath": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg"},
+ {"id": 17419, "mediaType": "person", "name": "Bryan Cranston", "profilePath": "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg",
+  "adult": false, "popularity": 31.2, "knownFor": [{"id": 1396, "mediaType": "tv", "name": "Breaking Bad"}]},
+ {"id": 60059, "mediaType": "tv", "firstAirDate": "2015-02-08", "name": "Better Call Saul", "posterPath": null, "backdropPath": null,
+  "overview": "", "voteAverage": 0,
+  "mediaInfo": {"downloadStatus": [], "id": 30, "tmdbId": 60059, "tvdbId": 273181, "status": 4, "status4k": 1,
+   "seasons": [{"id": 1, "seasonNumber": 1, "status": 5, "status4k": 1}, {"id": 2, "seasonNumber": 2, "status": 3, "status4k": 1}]}}
+]}

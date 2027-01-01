@@ -1,0 +1,6 @@
+{"page": 1, "pageSize": 50, "sortKey": "episodes.airDateUtc", "sortDirection": "descending", "totalRecords": 57, "records": [
+ {"seriesId": 12, "seasonNumber": 6, "episodeNumber": 4, "title": "A Study in Scarlet", "airDateUtc": "2026-10-01T01:00:00Z", "hasFile": false, "monitored": true, "id": 501,
+  "series": {"title": "Sherlock Holmes", "images": [{"coverType": "poster", "url": "/sonarr/MediaCover/12/poster.jpg"}], "monitored": true, "id": 12}},
+ {"seriesId": 20, "seasonNumber": 2, "episodeNumber": 7, "title": "The Sphinx", "airDateUtc": "2026-09-30T04:00:00Z", "hasFile": false, "monitored": true, "id": 777,
+  "series": {"title": "The Time Machine", "images": [], "id": 20}}
+]}

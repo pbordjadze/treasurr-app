@@ -1,0 +1,11 @@
+{"title": "Inception", "originalTitle": "Inception", "sortTitle": "inception", "sizeOnDisk": 12884901888, "status": "released",
+ "overview": "Cobb, a skilled thief…", "inCinemas": "2010-07-15T00:00:00Z", "physicalRelease": "2010-12-07T00:00:00Z",
+ "digitalRelease": "2010-12-03T00:00:00Z", "images": [{"coverType": "poster", "url": "/radarr/MediaCover/3/poster.jpg?lastWrite=638000000000000000"}],
+ "website": "", "year": 2010, "youTubeTrailerId": "", "studio": "Legendary", "path": "/media/Movies/Inception (2010)",
+ "qualityProfileId": 4, "hasFile": true, "movieFileId": 9, "monitored": false, "minimumAvailability": "released", "isAvailable": true,
+ "folderName": "/media/Movies/Inception (2010)", "runtime": 148, "cleanTitle": "inception", "imdbId": "tt1375666", "tmdbId": 27205,
+ "titleSlug": "inception-27205", "genres": ["Action", "Science Fiction"], "tags": [], "added": "2026-05-01T10:00:00Z",
+ "ratings": {"imdb": {"votes": 2500000, "value": 8.8, "type": "user"}},
+ "movieFile": {"movieId": 3, "relativePath": "Inception (2010) Bluray-1080p.mkv", "path": "/media/Movies/Inception (2010)/Inception (2010) Bluray-1080p.mkv",
+  "size": 12884901888, "dateAdded": "2026-05-02T08:12:41Z", "quality": {"quality": {"id": 7, "name": "Bluray-1080p"}}, "id": 9},
+ "id": 3}

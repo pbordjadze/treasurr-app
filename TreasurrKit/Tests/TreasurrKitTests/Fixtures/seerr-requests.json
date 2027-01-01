@@ -1,0 +1,26 @@
+{"pageInfo": {"pages": 1, "pageSize": 30, "results": 3, "page": 1}, "results": [
+ {"id": 41, "status": 1, "createdAt": "2026-10-04T19:12:44.000Z", "updatedAt": "2026-10-04T19:12:44.000Z", "type": "movie",
+  "is4k": false, "serverId": 0, "profileId": 4, "rootFolder": "/media/Movies", "languageProfileId": null, "tags": [], "isAutoRequest": false,
+  "media": {"downloadStatus": [], "downloadStatus4k": [], "id": 55, "mediaType": "movie", "tmdbId": 693134, "tvdbId": null,
+   "imdbId": null, "status": 2, "status4k": 1, "createdAt": "2026-10-04T19:12:44.000Z", "updatedAt": "2026-10-04T19:12:44.000Z",
+   "externalServiceId": null, "jellyfinMediaId": null, "serviceUrl": null},
+  "seasons": [], "modifiedBy": null,
+  "requestedBy": {"permissions": 32, "id": 3, "email": "sam@example.com", "plexUsername": null, "jellyfinUsername": "sam",
+   "username": null, "userType": 3, "avatar": "/avatarproxy/abc", "createdAt": "2026-05-01T10:00:00.000Z",
+   "updatedAt": "2026-10-04T19:12:44.000Z", "requestCount": 5, "displayName": "sam"},
+  "seasonCount": 0},
+ {"id": 40, "status": 2, "createdAt": "2026-10-03T08:00:00.000Z", "updatedAt": "2026-10-03T08:00:01.000Z", "type": "tv", "is4k": false,
+  "media": {"downloadStatus": [
+     {"externalId": 12, "estimatedCompletionTime": "2026-10-05T12:30:00.000Z", "mediaType": "tv", "size": 2000000000,
+      "sizeLeft": 1100000000, "status": "downloading", "timeLeft": "00:12:31", "title": "Sherlock.Holmes.S06E04.1080p.WEB.h264-GRP",
+      "downloadId": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4", "episode": {"seasonNumber": 6, "episodeNumber": 4}}],
+   "downloadStatus4k": [], "id": 54, "mediaType": "tv", "tmdbId": 95480, "tvdbId": 393264, "status": 3, "status4k": 1,
+   "externalServiceId": 12, "jellyfinMediaId": "1f2e3d4c5b6a79880f1e2d3c4b5a6978"},
+  "seasons": [{"id": 90, "seasonNumber": 6, "status": 2, "createdAt": "2026-10-03T08:00:00.000Z"}],
+  "modifiedBy": {"id": 1, "displayName": "alex", "jellyfinUsername": "alex"},
+  "requestedBy": {"id": 1, "displayName": "alex", "jellyfinUsername": "alex", "email": "alex@example.com"}},
+ {"id": 39, "status": 3, "createdAt": "2026-09-30T21:45:10.000Z", "updatedAt": "2026-10-01T07:00:00.000Z", "type": "movie", "is4k": false,
+  "media": {"downloadStatus": [], "id": 53, "mediaType": "movie", "tmdbId": 1022789, "tvdbId": null, "status": 1, "status4k": 1},
+  "seasons": [], "modifiedBy": {"id": 1, "displayName": "alex"},
+  "requestedBy": {"id": 4, "displayName": "", "jellyfinUsername": "jo", "email": "jo@example.com"}}
+]}

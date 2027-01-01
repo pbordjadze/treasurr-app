@@ -1,0 +1,120 @@
+{
+  "apply": {
+    "enabled": true,
+    "state": "idle"
+  },
+  "asOf": "2026-10-06T18:27:36.778571453Z",
+  "built": "2026-10-06T17:27:36.764340321Z",
+  "catalog": true,
+  "channels": [
+    {
+      "streamId": "101",
+      "name": "US: CNN",
+      "group": "US| NEWS",
+      "epg": "us-465073"
+    },
+    {
+      "streamId": "201",
+      "name": "US: ESPN",
+      "group": "US| SPORTS"
+    }
+  ],
+  "edited": "2026-10-06T18:27:36.776548912Z",
+  "pending": {
+    "changed": true,
+    "adds": [
+      {
+        "streamId": "301",
+        "name": "US: FOX 99 (WXXX) SPRINGFIELD ᴴᴰ",
+        "group": "US| LOCALS",
+        "epg": "465012"
+      }
+    ],
+    "removes": [],
+    "complete": true
+  },
+  "preview": {
+    "enabled": true
+  },
+  "rules": [
+    {
+      "id": "3152bd1d5c7a",
+      "pattern": "^US: CNN$",
+      "epg": "465073",
+      "section": "News",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "101",
+          "name": "US: CNN",
+          "group": "US| NEWS",
+          "epg": "465073"
+        }
+      ],
+      "count": 1,
+      "backups": []
+    },
+    {
+      "id": "5615a754512d",
+      "pattern": "^US: ESPN$",
+      "section": "Sports",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "201",
+          "name": "US: ESPN",
+          "group": "US| SPORTS"
+        }
+      ],
+      "count": 1,
+      "backups": [
+        {
+          "pattern": "^US: ESPN 2$",
+          "checked": true,
+          "channel": {
+            "streamId": "202",
+            "name": "US: ESPN 2",
+            "group": "US| SPORTS"
+          }
+        }
+      ]
+    },
+    {
+      "id": "02548d06b03b",
+      "pattern": "^US: FOX 99 \\(WXXX\\) SPRINGHD$",
+      "section": "Sports",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "301",
+          "name": "US: FOX 99 (WXXX) SPRINGFIELD ᴴᴰ",
+          "group": "US| LOCALS",
+          "epg": "465012"
+        }
+      ],
+      "count": 1,
+      "backups": [
+        {
+          "pattern": "^US: FOX 8 \\(WZZZ\\)$",
+          "checked": true
+        },
+        {
+          "pattern": "^US: FOX 99 \\(WXXX\\) SPRINGFIELD ᴴᴰ$",
+          "epg": "465012",
+          "checked": true,
+          "channel": {
+            "streamId": "301",
+            "name": "US: FOX 99 (WXXX) SPRINGFIELD ᴴᴰ",
+            "group": "US| LOCALS",
+            "epg": "465012"
+          }
+        }
+      ],
+      "backup": 2
+    }
+  ],
+  "sections": [
+    "News",
+    "Sports"
+  ]
+}

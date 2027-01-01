@@ -1,0 +1,17 @@
+{
+  "asOf": "2026-10-06T00:30:00Z",
+  "stale": false,
+  "data": {
+    "seeds": [
+      {"id": "s1", "title": "Bleak House", "hours": 12.5, "plays": 14, "poster": "/v1/img/jellyfin/Items/s1/Images/Primary?maxWidth=400", "mediaType": "tv", "tmdbId": 62852},
+      {"id": "m1", "title": "Heat", "hours": 2.8, "plays": 1, "poster": "/v1/img/jellyfin/Items/m1/Images/Primary?maxWidth=400", "mediaType": "movie", "tmdbId": 949}
+    ],
+    "results": [
+      {"id": 50839, "mediaType": "movie", "title": "Margin Call", "posterPath": "/margin.jpg", "releaseDate": "2011-10-20",
+       "overview": "A look at the 24 hours before a bank's collapse.", "voteAverage": 7.0, "because": ["Heat", "Bleak House"]},
+      {"id": 76331, "mediaType": "tv", "name": "Succession", "posterPath": "/succession.jpg", "firstAirDate": "2018-06-03",
+       "voteAverage": 8.4, "because": ["Bleak House"]},
+      {"id": 8195, "mediaType": "movie", "title": "Ronin", "releaseDate": "1998-09-25", "because": ["Heat", "Bleak House", "Ozark"]}
+    ]
+  }
+}

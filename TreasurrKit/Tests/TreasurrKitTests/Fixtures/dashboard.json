@@ -1,0 +1,472 @@
+{
+ "asOf": "2026-10-04T18:11:46.582245461Z",
+ "stale": false,
+ "freshness": {
+  "disk": {
+   "asOf": "2026-10-04T18:19:07.396343178Z",
+   "stale": false
+  },
+  "library": {
+   "asOf": "2026-10-04T18:11:46.582245461Z",
+   "stale": false
+  },
+  "queue": {
+   "asOf": "2026-10-04T18:21:22.603087069Z",
+   "stale": false
+  },
+  "recent": {
+   "asOf": "2026-10-04T18:14:30.334568367Z",
+   "stale": false
+  },
+  "services": {
+   "asOf": "2026-10-04T18:20:54.706140901Z",
+   "stale": false
+  },
+  "streams": {
+   "asOf": "2026-10-04T18:21:16.912817219Z",
+   "stale": false
+  },
+  "torrents": {
+   "asOf": "2026-10-04T18:12:41.708320229Z",
+   "stale": false
+  },
+  "transfer": {
+   "asOf": "2026-10-04T18:21:03.390285339Z",
+   "stale": false
+  },
+  "upcoming": {
+   "asOf": "2026-10-04T18:13:33.690636232Z",
+   "stale": false
+  },
+  "watch": {
+   "asOf": "2026-10-04T18:14:08.947154298Z",
+   "stale": false
+  }
+ },
+ "services": [
+  {
+   "name": "Jellyfin",
+   "up": true,
+   "status": "up",
+   "responseMs": 3,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Jellyfin (public URL)",
+   "up": true,
+   "status": "up",
+   "responseMs": 10,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Seerr",
+   "up": true,
+   "status": "up",
+   "responseMs": 4,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "qBittorrent",
+   "up": true,
+   "status": "up",
+   "responseMs": 9,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "qui",
+   "up": true,
+   "status": "up",
+   "responseMs": 9,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Maintainerr",
+   "up": true,
+   "status": "up",
+   "responseMs": 3,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Jellystat",
+   "up": false,
+   "status": "down",
+   "responseMs": -1,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 0,
+   "uptime7d": 0,
+   "uptime30d": 0
+  },
+  {
+   "name": "Threadfin",
+   "up": true,
+   "status": "up",
+   "responseMs": 9,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Treasurr API",
+   "up": true,
+   "status": "up",
+   "responseMs": 8,
+   "since": "2026-10-04T15:34:37.037349917Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Postgres (Jellystat DB)",
+   "up": true,
+   "status": "up",
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Radarr health",
+   "up": true,
+   "status": "up",
+   "responseMs": 1,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Sonarr health",
+   "up": true,
+   "status": "up",
+   "responseMs": 2,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Prowlarr health",
+   "up": true,
+   "status": "up",
+   "responseMs": 2,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Bazarr health",
+   "up": true,
+   "status": "up",
+   "responseMs": 11,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "Next season",
+   "up": true,
+   "status": "up",
+   "responseMs": 482,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  },
+  {
+   "name": "qbit_manage",
+   "up": true,
+   "status": "up",
+   "responseMs": 4827,
+   "since": "2026-10-04T15:33:34.624341985Z",
+   "uptime24h": 1,
+   "uptime7d": 1,
+   "uptime30d": 1
+  }
+ ],
+ "servicesUp": 15,
+ "servicesTotal": 16,
+ "transfer": {
+  "downBps": 0,
+  "upBps": 3940392,
+  "active": 6,
+  "downloading": 0
+ },
+ "queue": {
+  "total": 3,
+  "downloading": 2,
+  "importing": 1,
+  "items": [
+   {
+    "app": "sonarr",
+    "title": "Sherlock Holmes",
+    "subtitle": "S06E04 · A Study in Scarlet",
+    "status": "downloading",
+    "state": "downloading",
+    "progress": 0.42,
+    "timeLeft": "00:12:31",
+    "poster": "/v1/img/sonarr/api/v3/mediacover/12/poster-500.jpg"
+   },
+   {
+    "app": "radarr",
+    "title": "The Lost World",
+    "subtitle": "2026",
+    "status": "downloading",
+    "state": "downloading",
+    "progress": 0.08,
+    "timeLeft": "01:04:10",
+    "poster": "/v1/img/radarr/api/v3/mediacover/31/poster-500.jpg"
+   },
+   {
+    "app": "sonarr",
+    "title": "The Player Piano",
+    "subtitle": "S03E01 · Pilot",
+    "status": "completed",
+    "state": "importing",
+    "progress": 1
+   }
+  ]
+ },
+ "streams": [
+  {
+   "user": "alex",
+   "title": "Bleak House",
+   "subtitle": "S03E04 · The Counting House",
+   "progress": 0.63,
+   "paused": false,
+   "device": "Roku Ultra",
+   "poster": "/v1/img/jellyfin/Items/976cb96b941574761e7435db65ef8c78/Images/Primary?maxWidth=400",
+   "playMethod": "transcode",
+   "transcodeReasons": [
+    "Subtitles burned in"
+   ]
+  },
+  {
+   "user": "sam",
+   "title": "Around the World",
+   "subtitle": "S02E07 · The Steamer",
+   "progress": 0.18,
+   "paused": true,
+   "device": "iPhone",
+   "playMethod": "directPlay"
+  }
+ ],
+ "disk": {
+  "usedBytes": 2500000000000,
+  "limitBytes": 5000000000000,
+  "ratio": 0.5
+ },
+ "recentlyAdded": [
+  {
+   "id": "0cd32291a17ca08e7db4523f97f68f94",
+   "title": "Little Women (US)",
+   "kind": "series",
+   "subtitle": "8 new episodes",
+   "added": "2026-10-04T02:27:03.4204716Z",
+   "poster": "/v1/img/jellyfin/Items/0cd32291a17ca08e7db4523f97f68f94/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "a093256c6eef08c431676d1338c5f69b",
+   "title": "The Player Piano",
+   "kind": "series",
+   "subtitle": "6 new episodes",
+   "added": "2026-10-04T02:25:07.1880251Z",
+   "poster": "/v1/img/jellyfin/Items/a093256c6eef08c431676d1338c5f69b/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "906786b2e32ab8276507609d9bc42c05",
+   "title": "The Kid",
+   "kind": "movie",
+   "subtitle": "2010",
+   "added": "2026-10-04T02:25:07.0000244Z",
+   "poster": "/v1/img/jellyfin/Items/906786b2e32ab8276507609d9bc42c05/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "ff5376ba2f08cf91e82eb301603771f5",
+   "title": "Wings",
+   "kind": "movie",
+   "subtitle": "2016",
+   "added": "2026-10-03T02:51:50.9593857Z",
+   "poster": "/v1/img/jellyfin/Items/ff5376ba2f08cf91e82eb301603771f5/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "5c121366c2e7878bfd64ae4b1576a096",
+   "title": "Seven Chances",
+   "kind": "movie",
+   "subtitle": "1967",
+   "added": "2026-10-03T02:38:07.719962Z",
+   "poster": "/v1/img/jellyfin/Items/5c121366c2e7878bfd64ae4b1576a096/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "0752379a4900416861334dd9e8683909",
+   "title": "Treasure Island",
+   "kind": "series",
+   "subtitle": "S01E05",
+   "added": "2026-10-03T02:34:31.9350632Z",
+   "poster": "/v1/img/jellyfin/Items/0752379a4900416861334dd9e8683909/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "0740b9bc71edb6b5f9595878a7546372",
+   "title": "Gulliver's Travels",
+   "kind": "series",
+   "subtitle": "20 new episodes",
+   "added": "2026-10-03T02:34:20.4030151Z",
+   "poster": "/v1/img/jellyfin/Items/0740b9bc71edb6b5f9595878a7546372/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "06bc10ac4781a0b46437b866466190d5",
+   "title": "The Phantom of the Opera",
+   "kind": "movie",
+   "subtitle": "2025",
+   "added": "2026-10-03T02:27:15.7292442Z",
+   "poster": "/v1/img/jellyfin/Items/06bc10ac4781a0b46437b866466190d5/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "af315162ca52ace427facbb0d358e743",
+   "title": "The Three Musketeers",
+   "kind": "series",
+   "subtitle": "16 new episodes",
+   "added": "2026-10-02T02:38:19.9925674Z",
+   "poster": "/v1/img/jellyfin/Items/af315162ca52ace427facbb0d358e743/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "df9892e28d251832e2118deb85c02e89",
+   "title": "From the Earth to the Moon",
+   "kind": "series",
+   "subtitle": "8 new episodes",
+   "added": "2026-10-02T02:27:24.9738078Z",
+   "poster": "/v1/img/jellyfin/Items/df9892e28d251832e2118deb85c02e89/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "05de05a884297f25f7c281c789c44624",
+   "title": "The Cat and the Canary",
+   "kind": "movie",
+   "subtitle": "2019",
+   "added": "2026-10-02T02:26:47.0416521Z",
+   "poster": "/v1/img/jellyfin/Items/05de05a884297f25f7c281c789c44624/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "5990696619af14471b724baa4718e37c",
+   "title": "Jeeves",
+   "kind": "series",
+   "subtitle": "10 new episodes",
+   "added": "2026-10-02T02:24:59.1612093Z",
+   "poster": "/v1/img/jellyfin/Items/5990696619af14471b724baa4718e37c/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "79c5129539f73ae08c58e67a366f395a",
+   "title": "Pandora's Box",
+   "kind": "movie",
+   "subtitle": "2026",
+   "added": "2026-10-02T02:24:56.7331993Z",
+   "poster": "/v1/img/jellyfin/Items/79c5129539f73ae08c58e67a366f395a/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "ed4712cfe3d66580c0c07ace2a37bf52",
+   "title": "The Immigrant",
+   "kind": "movie",
+   "subtitle": "1995",
+   "added": "2026-10-02T02:24:42.6171413Z",
+   "poster": "/v1/img/jellyfin/Items/ed4712cfe3d66580c0c07ace2a37bf52/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "443ed0de3818be0e35da7df2a3d3b6e2",
+   "title": "The Time Machine",
+   "kind": "series",
+   "subtitle": "S02E06",
+   "added": "2026-10-02T01:44:52.5193297Z",
+   "poster": "/v1/img/jellyfin/Items/443ed0de3818be0e35da7df2a3d3b6e2/Images/Primary?maxWidth=400"
+  }
+ ],
+ "highlights": [
+  {
+   "id": "binge-time",
+   "label": "Binge time on the box",
+   "value": "50 days",
+   "detail": "250 movies, 1500 episodes",
+   "icon": "hourglass"
+  },
+  {
+   "id": "lifetime-upload",
+   "label": "Uploaded, all time",
+   "value": "1.0 GB",
+   "detail": "Ratio 2.0",
+   "icon": "arrow.up.circle.fill"
+  },
+  {
+   "id": "top-show-week",
+   "label": "Show of the week",
+   "value": "Bleak House",
+   "detail": "8 h over 10 plays",
+   "icon": "crown.fill",
+   "poster": "/v1/img/jellyfin/Items/976cb96b941574761e7435db65ef8c78/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "prime-time",
+   "label": "Your prime time",
+   "value": "Fridays at 8pm",
+   "detail": "Busiest hour this month",
+   "icon": "clock.fill"
+  },
+  {
+   "id": "library-size",
+   "label": "Library size",
+   "value": "3.0 TB",
+   "icon": "externaldrive.fill"
+  },
+  {
+   "id": "week-hours",
+   "label": "Watched this week",
+   "value": "20 h",
+   "detail": "25 plays",
+   "icon": "play.tv.fill"
+  },
+  {
+   "id": "seeding",
+   "label": "Seeding",
+   "value": "18 torrents",
+   "icon": "leaf.fill"
+  },
+  {
+   "id": "next-episode",
+   "label": "Next up",
+   "value": "Sherlock Holmes",
+   "detail": "S06E04 · A Study in Scarlet · Wed Oct 7",
+   "icon": "calendar"
+  },
+  {
+   "id": "top-viewer",
+   "label": "Top viewer this month",
+   "value": "alex",
+   "detail": "40 h",
+   "icon": "person.fill.checkmark"
+  },
+  {
+   "id": "watch-streak",
+   "label": "Watch streak",
+   "value": "4 days",
+   "detail": "Longest: 12 days",
+   "icon": "flame.fill"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+  "recordings": [
+    {
+      "id": "45c48cce2e2d7fbdea1afc51c7c6ad26",
+      "title": "Planet Earth III",
+      "channel": "UK: BBC Two HD",
+      "started": "2026-10-06T20:25:00Z",
+      "ends": "2026-10-06T21:25:00Z",
+      "recorded": 365,
+      "finished": false,
+      "live": false,
+      "state": "idle",
+      "viewers": [],
+      "problem": "the recording's folder isn't mapped"
+    },
+    {
+      "id": "c9f0f895fb98ab9159f51fd0297e236d",
+      "title": "The News at Ten",
+      "channel": "UK: ITV1 HD",
+      "tvChannel": "Replay 2",
+      "started": "2026-10-06T20:00:00Z",
+      "recorded": 1865,
+      "finished": false,
+      "live": false,
+      "state": "idle",
+      "viewers": []
+    },
+    {
+      "id": "8f14e45fceea167a5a36dedd4bea2543",
+      "title": "Match of the Day",
+      "subtitle": "Highlights",
+      "channel": "UK: BBC One HD",
+      "tvChannel": "Replay 1",
+      "started": "2026-10-06T19:29:00Z",
+      "ends": "2026-10-06T21:00:00Z",
+      "recorded": 3725,
+      "finished": false,
+      "position": 2480,
+      "live": false,
+      "state": "playing",
+      "viewers": [
+        {"user": "Viewer One", "device": "Living Room"}
+      ]
+    }
+  ],
+  "updated": "2026-10-06T20:31:05.123456789Z"
+}

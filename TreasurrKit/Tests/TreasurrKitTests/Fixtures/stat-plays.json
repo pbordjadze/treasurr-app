@@ -1,0 +1,11 @@
+{
+  "asOf": "2026-10-06T00:10:00Z",
+  "stale": false,
+  "data": [
+    {"user": "viewer1", "title": "Heat", "kind": "movie", "start": "2026-10-05T19:00:00Z", "minutes": 120,
+     "poster": "/v1/img/jellyfin/Items/m1/Images/Primary?maxWidth=400", "mediaType": "movie", "tmdbId": 949},
+    {"user": "viewer2", "title": "Bleak House", "subtitle": "S02E05 · Pilot", "kind": "episode", "start": "2026-10-05T18:00:00Z",
+     "minutes": 45, "poster": "/v1/img/jellyfin/Items/s1/Images/Primary?maxWidth=400", "mediaType": "tv", "tmdbId": 62852},
+    {"user": "viewer1", "title": "Something deleted", "kind": "other", "start": "2026-10-04T21:00:00Z", "minutes": 30}
+  ]
+}

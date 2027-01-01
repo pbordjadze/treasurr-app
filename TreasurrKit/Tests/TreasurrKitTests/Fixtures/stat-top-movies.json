@@ -1,0 +1,76 @@
+{
+ "asOf": "2026-10-04T18:14:08.947154298Z",
+ "stale": false,
+ "data": [
+  {
+   "id": "a0c83a17366059ec25f894fdff229df3",
+   "title": "Metropolis",
+   "hours": 40.0,
+   "plays": 26,
+   "poster": "/v1/img/jellyfin/Items/a0c83a17366059ec25f894fdff229df3/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "19100c3c33b1d758478d8db47e327ca9",
+   "title": "Nosferatu",
+   "hours": 32.0,
+   "plays": 21,
+   "poster": "/v1/img/jellyfin/Items/19100c3c33b1d758478d8db47e327ca9/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "a9d8cd2d3891f4ec474a20e2078d6a3e",
+   "title": "The General",
+   "hours": 25.6,
+   "plays": 17,
+   "poster": "/v1/img/jellyfin/Items/a9d8cd2d3891f4ec474a20e2078d6a3e/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "bccdf3303ea0f9b52c34685c0f26f448",
+   "title": "Nanook of the North",
+   "hours": 20.5,
+   "plays": 13,
+   "poster": "/v1/img/jellyfin/Items/bccdf3303ea0f9b52c34685c0f26f448/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "51d68fa550ed86b16f765c61bba2b385",
+   "title": "The Cabinet of Dr. Caligari",
+   "hours": 16.4,
+   "plays": 10,
+   "poster": "/v1/img/jellyfin/Items/51d68fa550ed86b16f765c61bba2b385/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "f03fad8ee1bf2393eeeb30238598f532",
+   "title": "Sunrise",
+   "hours": 13.1,
+   "plays": 8,
+   "poster": "/v1/img/jellyfin/Items/f03fad8ee1bf2393eeeb30238598f532/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "71b4f82ffbbb332ece5e1a5d9dc64b0d",
+   "title": "The Haunted House",
+   "hours": 10.5,
+   "plays": 6,
+   "poster": "/v1/img/jellyfin/Items/71b4f82ffbbb332ece5e1a5d9dc64b0d/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "46284a6fcd004c7290b63b2e001833d7",
+   "title": "Safety Last!",
+   "hours": 8.4,
+   "plays": 5,
+   "poster": "/v1/img/jellyfin/Items/46284a6fcd004c7290b63b2e001833d7/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "afe2d6d8b04695b2a42ac0edbf789c27",
+   "title": "Faust",
+   "hours": 6.7,
+   "plays": 4,
+   "poster": "/v1/img/jellyfin/Items/afe2d6d8b04695b2a42ac0edbf789c27/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "0824df11271b21d27aab0549a7bf39f5",
+   "title": "The Gold Rush",
+   "hours": 5.4,
+   "plays": 3,
+   "poster": "/v1/img/jellyfin/Items/0824df11271b21d27aab0549a7bf39f5/Images/Primary?maxWidth=400"
+  }
+ ]
+}

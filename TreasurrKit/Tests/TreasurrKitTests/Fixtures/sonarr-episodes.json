@@ -1,0 +1,7 @@
+[
+ {"seriesId": 12, "tvdbId": 11, "episodeFileId": 0, "seasonNumber": 0, "episodeNumber": 1, "title": "Behind the Scenes", "airDate": "2022-03-31", "airDateUtc": "2022-03-31T01:00:00Z", "hasFile": false, "monitored": false, "id": 400},
+ {"seriesId": 12, "tvdbId": 12, "episodeFileId": 31, "seasonNumber": 5, "episodeNumber": 2, "title": "Second", "airDate": "2025-09-24", "airDateUtc": "2025-09-24T01:00:00Z", "hasFile": true, "monitored": true, "id": 452},
+ {"seriesId": 12, "tvdbId": 13, "episodeFileId": 30, "seasonNumber": 5, "episodeNumber": 1, "title": "First", "airDate": "2025-09-24", "airDateUtc": "2025-09-24T01:00:00Z", "hasFile": true, "monitored": true, "id": 451},
+ {"seriesId": 12, "tvdbId": 14, "episodeFileId": 0, "seasonNumber": 6, "episodeNumber": 4, "title": "A Study in Scarlet", "airDate": "2026-10-01", "airDateUtc": "2026-10-01T01:00:00Z", "hasFile": false, "monitored": true, "id": 501},
+ {"seriesId": 12, "tvdbId": 15, "episodeFileId": 0, "seasonNumber": 6, "episodeNumber": 5, "title": "The Sign of Four", "airDate": "2026-10-08", "airDateUtc": "2026-10-08T01:00:00Z", "hasFile": false, "monitored": true, "id": 502}
+]

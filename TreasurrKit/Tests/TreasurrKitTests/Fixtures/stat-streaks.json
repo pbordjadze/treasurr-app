@@ -1,0 +1,12 @@
+{
+ "asOf": "2026-10-04T18:14:08.947154298Z",
+ "stale": false,
+ "data": {
+  "current": 4,
+  "longest": 12,
+  "longestStart": "2026-06-01",
+  "longestEnd": "2026-06-12",
+  "minMinutes": 10,
+  "watchedToday": true
+ }
+}

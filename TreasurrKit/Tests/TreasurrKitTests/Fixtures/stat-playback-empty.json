@@ -1,0 +1,18 @@
+{
+ "asOf": "2026-10-04T23:49:59.213556397Z",
+ "stale": false,
+ "data": {
+  "range": "7d",
+  "totals": {
+   "directPlayHours": 0,
+   "directStreamHours": 0,
+   "transcodeHours": 0,
+   "videoTranscodeHours": 0,
+   "transcodeShare": 0
+  },
+  "days": [],
+  "reasons": [],
+  "clients": [],
+  "titles": []
+ }
+}

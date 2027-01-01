@@ -1,0 +1,168 @@
+{
+ "asOf": "2026-10-04T18:20:54.706140901Z",
+ "stale": false,
+ "data": {
+  "incidents": [],
+  "services": [
+   {
+    "name": "Jellyfin",
+    "up": true,
+    "status": "up",
+    "responseMs": 3,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Jellyfin (public URL)",
+    "up": true,
+    "status": "up",
+    "responseMs": 10,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Seerr",
+    "up": true,
+    "status": "up",
+    "responseMs": 4,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "qBittorrent",
+    "up": true,
+    "status": "up",
+    "responseMs": 9,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "qui",
+    "up": true,
+    "status": "up",
+    "responseMs": 9,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Maintainerr",
+    "up": true,
+    "status": "up",
+    "responseMs": 3,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Jellystat",
+    "up": false,
+    "status": "down",
+    "responseMs": -1,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 0,
+    "uptime7d": 0,
+    "uptime30d": 0
+   },
+   {
+    "name": "Threadfin",
+    "up": true,
+    "status": "up",
+    "responseMs": 9,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Treasurr API",
+    "up": true,
+    "status": "up",
+    "responseMs": 8,
+    "since": "2026-10-04T15:34:37.037349917Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Postgres (Jellystat DB)",
+    "up": true,
+    "status": "up",
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Radarr health",
+    "up": true,
+    "status": "up",
+    "responseMs": 1,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Sonarr health",
+    "up": true,
+    "status": "up",
+    "responseMs": 2,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Prowlarr health",
+    "up": true,
+    "status": "up",
+    "responseMs": 2,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Bazarr health",
+    "up": true,
+    "status": "up",
+    "responseMs": 11,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "Next season",
+    "up": true,
+    "status": "up",
+    "responseMs": 482,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   },
+   {
+    "name": "qbit_manage",
+    "up": true,
+    "status": "up",
+    "responseMs": 4827,
+    "since": "2026-10-04T15:33:34.624341985Z",
+    "uptime24h": 1,
+    "uptime7d": 1,
+    "uptime30d": 1
+   }
+  ]
+ }
+}

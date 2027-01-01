@@ -1,0 +1,17 @@
+{"page": 1, "pageSize": 100, "sortKey": "timeleft", "sortDirection": "ascending", "totalRecords": 2, "records": [
+ {"seriesId": 12, "episodeId": 501, "seasonNumber": 6, "languages": [], "quality": {"quality": {"id": 3, "name": "WEBDL-1080p"}},
+  "size": 2000000000.0, "title": "Sherlock.Holmes.S06E04.1080p.WEB.h264-GRP", "sizeleft": 1100000000.0, "timeleft": "00:12:31",
+  "estimatedCompletionTime": "2026-10-05T12:30:00Z", "status": "paused", "trackedDownloadStatus": "ok",
+  "trackedDownloadState": "downloading", "statusMessages": [], "downloadId": "0123456789ABCDEF0123456789ABCDEF01234567",
+  "protocol": "torrent", "downloadClient": "qBittorrent", "indexer": "Other (Prowlarr)", "id": 2001,
+  "series": {"title": "Sherlock Holmes", "sortTitle": "sherlock holmes", "status": "continuing", "ended": false, "network": "Apple TV+",
+   "images": [{"coverType": "banner", "url": "/sonarr/MediaCover/12/banner.jpg?lastWrite=1"},
+              {"coverType": "poster", "url": "/sonarr/MediaCover/12/poster.jpg?lastWrite=638300000000000000", "remoteUrl": "https://artworks.thetvdb.com/banners/x.jpg"}],
+   "seasons": [{"seasonNumber": 6, "monitored": true}], "year": 2022, "path": "/media/TV/Sherlock Holmes", "monitored": true, "id": 12},
+  "episode": {"seriesId": 12, "tvdbId": 1, "episodeFileId": 0, "seasonNumber": 6, "episodeNumber": 4, "title": "A Study in Scarlet",
+   "airDate": "2026-10-01", "airDateUtc": "2026-10-01T01:00:00Z", "overview": "…", "hasFile": false, "monitored": true, "id": 501}},
+ {"seriesId": 13, "episodeId": 600, "size": 0, "title": "Show.S01E01", "sizeleft": 0, "status": "queued",
+  "trackedDownloadStatus": "ok", "trackedDownloadState": "downloading", "downloadId": "ABC", "id": 2002,
+  "series": {"title": "Another Show", "images": [], "id": 13},
+  "episode": {"seriesId": 13, "seasonNumber": 1, "episodeNumber": 1, "title": "TBA", "hasFile": false, "monitored": true, "id": 600}}
+]}

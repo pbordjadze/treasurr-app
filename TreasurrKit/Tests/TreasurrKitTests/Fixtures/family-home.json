@@ -1,0 +1,23 @@
+{
+  "requests": [
+    {"id": 43, "kind": "tv", "tmdbId": 1396, "title": "Breaking Bad", "year": "2008", "poster": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg",
+     "created": "2026-10-06T01:00:00Z", "seasons": "All seasons", "status": {"stage": "downloading", "progress": 0.45}},
+    {"id": 42, "kind": "movie", "tmdbId": 27205, "title": "Inception", "year": "2010", "poster": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
+     "created": "2026-10-05T20:00:00Z", "status": {"stage": "waiting"}},
+    {"id": 41, "kind": "movie", "tmdbId": 1184918, "title": "The Wild Robot", "year": "2024", "poster": "/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg",
+     "created": "2026-10-05T18:00:00Z", "status": {"stage": "ready"}},
+    {"id": 40, "kind": "movie", "tmdbId": 603, "title": "The Matrix", "year": "1999",
+     "created": "2026-10-01T20:00:00Z", "status": {"stage": "declined"}},
+    {"id": 39, "kind": "tv", "tmdbId": 60059, "title": "Better Call Saul", "year": "2015",
+     "created": "2026-09-30T20:00:00Z", "seasons": "Season 6", "status": {"stage": "someday"}}
+  ],
+  "picks": [
+    {"kind": "movie", "tmdbId": 157336, "title": "Interstellar", "year": "2014", "poster": "/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg",
+     "overview": "The adventures of a group of explorers who make use of a newly discovered wormhole.", "status": {"stage": "none"}},
+    {"kind": "tv", "tmdbId": 1399, "title": "Game of Thrones", "year": "2011", "status": {"stage": "none"}}
+  ],
+  "new": [
+    {"kind": "movie", "tmdbId": 872585, "title": "Oppenheimer",
+     "poster": "/v1/img/jellyfin/Items/6c8a8e0f6f1e4c0e9b1a3d5f7e9c1b2a/Images/Primary?maxWidth=400", "status": {"stage": "ready"}}
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "apply": {
+    "enabled": true,
+    "state": "idle"
+  },
+  "asOf": "2026-10-06T12:40:07.126410327Z",
+  "built": "2026-10-06T11:40:07.1178479Z",
+  "catalog": true,
+  "channels": [
+    {
+      "streamId": "101",
+      "name": "US: CNN",
+      "group": "US| NEWS",
+      "epg": "us-465073"
+    },
+    {
+      "streamId": "201",
+      "name": "US: ESPN",
+      "group": "US| SPORTS"
+    }
+  ],
+  "edited": "2026-10-06T12:40:07.123399028Z",
+  "pending": {
+    "changed": true,
+    "adds": [
+      {
+        "streamId": "202",
+        "name": "US: ESPN 2",
+        "group": "US| SPORTS",
+        "epg": "465099"
+      }
+    ],
+    "removes": [],
+    "complete": true
+  },
+  "preview": {
+    "enabled": true
+  },
+  "rules": [
+    {
+      "id": "3152bd1d5c7a",
+      "pattern": "^US: CNN$",
+      "epg": "465073",
+      "section": "News",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "101",
+          "name": "US: CNN",
+          "group": "US| NEWS",
+          "epg": "465073"
+        }
+      ],
+      "count": 1
+    },
+    {
+      "id": "5615a754512d",
+      "pattern": "^US: ESPN$",
+      "section": "Sports",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "201",
+          "name": "US: ESPN",
+          "group": "US| SPORTS"
+        }
+      ],
+      "count": 1
+    },
+    {
+      "id": "02548d06b03b",
+      "pattern": "^US: FOX 99 \\(WXXX\\) SPRINGHD$",
+      "section": "Sports",
+      "checked": true,
+      "matches": [],
+      "count": 0,
+      "hint": "US: FOX 99 WXXX SPRINGHD",
+      "suggestions": [
+        {
+          "id": "301",
+          "name": "US: FOX 99 (WXXX) SPRINGFIELD ᴴᴰ",
+          "group": "US| LOCALS",
+          "onJellyfin": false
+        }
+      ]
+    },
+    {
+      "id": "4b26b95afee0",
+      "pattern": "^US: ESPN 2$",
+      "epg": "465099",
+      "section": "Sports",
+      "checked": true,
+      "matches": [
+        {
+          "streamId": "202",
+          "name": "US: ESPN 2",
+          "group": "US| SPORTS",
+          "epg": "465099"
+        }
+      ],
+      "count": 1
+    }
+  ],
+  "sections": [
+    "News",
+    "Sports"
+  ]
+}

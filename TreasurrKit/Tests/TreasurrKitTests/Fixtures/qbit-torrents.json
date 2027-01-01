@@ -1,0 +1,21 @@
+[
+ {"added_on": 1759660000, "amount_left": 1100000000, "auto_tmm": true, "availability": 3.5, "category": "tv-sonarr", "completed": 900000000,
+  "completion_on": -1, "content_path": "/downloads/Sherlock.Holmes.S06E04", "dl_limit": 0, "dlspeed": 3940392, "download_path": "",
+  "downloaded": 900000000, "downloaded_session": 900000000, "eta": 751, "f_l_piece_prio": false, "force_start": false,
+  "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4", "infohash_v1": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4", "infohash_v2": "",
+  "isPrivate": true, "last_activity": 1759661000, "magnet_uri": "magnet:?xt=urn:btih:e3b0c44298fc1c149afbf4c8996fb92427ae41e4&dn=Sherlock.Holmes.S06E04&tr=***",
+  "max_ratio": -1, "max_seeding_time": -1, "name": "Sherlock.Holmes.S06E04.1080p.WEB.h264-GRP", "num_complete": 40, "num_incomplete": 3,
+  "num_leechs": 2, "num_seeds": 12, "priority": 1, "progress": 0.45, "ratio": 0.01, "ratio_limit": -2, "save_path": "/downloads/",
+  "seeding_time": 0, "seeding_time_limit": -2, "seen_complete": 1759600000, "seq_dl": false, "size": 2000000000, "state": "downloading",
+  "super_seeding": false, "tags": "", "time_active": 600, "total_size": 2000000000, "tracker": "https://tracker.example/***",
+  "trackers_count": 1, "up_limit": 0, "uploaded": 1000000, "uploaded_session": 1000000, "upspeed": 12000},
+ {"added_on": 1759000000, "amount_left": 0, "category": "radarr", "completion_on": 1759003600, "dlspeed": 0, "downloaded": 8589934592,
+  "eta": 8640000, "hash": "0123456789abcdef0123456789abcdef01234567", "name": "Inception.2010.1080p.BluRay.x264-GRP",
+  "num_leechs": 0, "num_seeds": 0, "progress": 1, "ratio": 2.4, "size": 8589934592, "state": "stalledUP", "tags": "",
+  "total_size": 8589934592, "tracker": "", "uploaded": 20615843020, "upspeed": 0},
+ {"added_on": 1758000000, "amount_left": 0, "category": "radarr", "completion_on": 1758003600, "dlspeed": 0,
+  "eta": 8640000, "hash": "89abcdef0123456789abcdef0123456789abcdef", "name": "Some.Movie.2023.720p.WEB-DL",
+  "num_leechs": 0, "num_seeds": 0, "progress": 1, "ratio": 1.1, "size": 4000000000, "state": "pausedUP", "uploaded": 4400000000, "upspeed": 0},
+ {"added_on": 1757000000, "dlspeed": 0, "eta": 8640000, "hash": "fedcba9876543210fedcba9876543210fedcba98", "name": "Broken.Torrent",
+  "progress": 0.2, "ratio": 0, "size": 1000000000, "state": "missingFiles", "upspeed": 0}
+]

@@ -1,0 +1,18 @@
+{
+ "asOf": "2026-10-04T18:12:41.708320229Z",
+ "stale": false,
+ "data": {
+  "summary": {
+   "alltimeUploadBytes": 2000000000000,
+   "alltimeDownloadBytes": 1000000000000,
+   "ratio": 2.0,
+   "count": 20,
+   "byState": {
+    "paused": 2,
+    "seeding": 18
+   },
+   "uploadTodayBytes": 0
+  },
+  "uploadPerDay": []
+ }
+}

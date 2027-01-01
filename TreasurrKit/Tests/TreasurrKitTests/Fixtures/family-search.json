@@ -1,0 +1,6 @@
+{"results": [
+  {"kind": "movie", "tmdbId": 27205, "title": "Inception", "year": "2010", "poster": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
+   "overview": "Cobb, a skilled thief who commits corporate espionage by infiltrating the subconscious of his targets…", "status": {"stage": "ready"}},
+  {"kind": "tv", "tmdbId": 1396, "title": "Breaking Bad", "year": "2008", "poster": "/ztkUQFLlC19CCMYHW9o1zWhJRNq.jpg", "status": {"stage": "none"}},
+  {"kind": "tv", "tmdbId": 60059, "title": "Better Call Saul", "year": "2015", "status": {"stage": "partial"}}
+]}

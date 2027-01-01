@@ -1,0 +1,76 @@
+{
+ "asOf": "2026-10-04T18:14:08.947154298Z",
+ "stale": false,
+ "data": [
+  {
+   "id": "44b65192ef42041ea0978eaba75ac61d",
+   "title": "Around the World",
+   "hours": 40.0,
+   "plays": 26,
+   "poster": "/v1/img/jellyfin/Items/44b65192ef42041ea0978eaba75ac61d/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "976cb96b941574761e7435db65ef8c78",
+   "title": "Bleak House",
+   "hours": 32.0,
+   "plays": 21,
+   "poster": "/v1/img/jellyfin/Items/976cb96b941574761e7435db65ef8c78/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "3a34ed130dba45da891446ceadca51ca",
+   "title": "Sherlock Holmes",
+   "hours": 25.6,
+   "plays": 17,
+   "poster": "/v1/img/jellyfin/Items/3a34ed130dba45da891446ceadca51ca/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "50caa4ea734f4e0f6e2436abdf9fecfd",
+   "title": "Dracula",
+   "hours": 20.5,
+   "plays": 13,
+   "poster": "/v1/img/jellyfin/Items/50caa4ea734f4e0f6e2436abdf9fecfd/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "3aa5a7af11d259256e8265e7630ec139",
+   "title": "The Invisible Man",
+   "hours": 16.4,
+   "plays": 10,
+   "poster": "/v1/img/jellyfin/Items/3aa5a7af11d259256e8265e7630ec139/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "70fd2c33b0c57b98e0c9b232f82b4c29",
+   "title": "The Night Watch",
+   "hours": 13.1,
+   "plays": 8,
+   "poster": "/v1/img/jellyfin/Items/70fd2c33b0c57b98e0c9b232f82b4c29/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "6aeb4042448db0239e94dfbb909fc200",
+   "title": "Ivanhoe",
+   "hours": 10.5,
+   "plays": 6,
+   "poster": "/v1/img/jellyfin/Items/6aeb4042448db0239e94dfbb909fc200/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "c10c48763cfb8a26ba06d2d87a503acd",
+   "title": "The Variety Hour",
+   "hours": 8.4,
+   "plays": 5,
+   "poster": "/v1/img/jellyfin/Items/c10c48763cfb8a26ba06d2d87a503acd/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "76ee285b9c55215a78de9ae70af396ee",
+   "title": "Aesop's Fables",
+   "hours": 6.7,
+   "plays": 4,
+   "poster": "/v1/img/jellyfin/Items/76ee285b9c55215a78de9ae70af396ee/Images/Primary?maxWidth=400"
+  },
+  {
+   "id": "3e632828c5d637ee3708bc4898acc130",
+   "title": "The Secret Agent",
+   "hours": 5.4,
+   "plays": 3,
+   "poster": "/v1/img/jellyfin/Items/3e632828c5d637ee3708bc4898acc130/Images/Primary?maxWidth=400"
+  }
+ ]
+}
