@@ -72,6 +72,50 @@ struct FamilyWatchTests {
         #expect(model.canWatch(model.channels[0]))
     }
 
+    @Test func takesTurns() async throws {
+        let calls = Counter()
+        let context = FakeContext(FakeGateway { method, path, _ in
+            switch (method, path) {
+            case ("POST", "/v1/family/livetv/turn"):
+                calls.next() == 1
+                    ? .body(409, #"{"error":{"code":"reserved","message":"x"}}"#)
+                    : .body(201, #"{"channelId":"c1","at":"2026-12-05T23:20:00Z"}"#)
+            case ("DELETE", _): .empty(204)
+            default: Self.board(#","busy":{"reason":"watching","channels":["c2"],"since":"2026-12-05T19:00:00Z","opens":"2026-12-05T23:00:00Z"}"#)
+            }
+        })
+        let clock = SetClock(try Date("2026-12-05T20:25:00Z", strategy: .iso8601))
+        let model = model(now: { clock.date })
+        await model.refresh(context)
+        #expect(model.busyFor == "1 h 25 min")
+        #expect(model.opensAt != nil)
+        #expect(!model.canAsk)
+        clock.date += 3 * 3600
+        #expect(model.opensAt == nil)
+        #expect(model.canAsk)
+        #expect(model.askable.map(\.id) == ["c1"])
+        #expect(await !model.ask(for: model.channels[0], context))
+        #expect(model.outcome?.message == "Someone has Live TV reserved, or asked for it first.")
+        clock.date = try Date("2026-12-05T23:15:00Z", strategy: .iso8601)
+        #expect(await model.ask(for: model.channels[0], context))
+        #expect(!model.canAsk)
+        #expect(model.turnMessage?.hasPrefix("Live TV is yours at") == true)
+        clock.date += 600
+        #expect(model.turnMessage == "It's your turn. Pick a channel.")
+        await model.dontAsk(context)
+        #expect(model.turn == nil && model.turnMessage == nil)
+    }
+
+    @Test func saysWhyThereIsNoTurn() async {
+        let context = FakeContext(FakeGateway { _, _, _ in
+            Self.board(#","busy":{"reason":"watching","channels":["c2"],"since":"2026-12-05T19:00:00Z","blocked":"recording"}"#)
+        })
+        let model = model()
+        await model.refresh(context)
+        #expect(!model.canAsk)
+        #expect(model.turnMessage?.hasPrefix("Something is being recorded") == true)
+    }
+
     @Test func tellsWhenItsFree() async {
         let gateway = FakeGateway { method, path, _ in
             method == "GET" ? Self.board(#","busy":{"reason":"watching","channels":["c2"]},"waiting":false"#) : .empty(204)
@@ -222,5 +266,18 @@ struct FamilyWatchTests {
         await model.watch(Self.channel, context)
         #expect(model.phase == .failed(message))
         #expect(model.watching != nil)
+    }
+}
+
+/// A time that a test moves.
+private final class SetClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Date
+
+    init(_ date: Date) { value = date }
+
+    var date: Date {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }

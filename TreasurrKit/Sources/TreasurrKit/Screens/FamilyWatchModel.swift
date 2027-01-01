@@ -31,6 +31,8 @@ public final class FamilyWatchModel {
     public private(set) var channels: [LiveChannel] = []
     public private(set) var busy: LiveBusy?
     public private(set) var warning: LiveWarning?
+    /// This person asked for Live TV.
+    public private(set) var turn: LiveTurn?
     /// This phone is told once Live TV is free; nil when that isn't offered.
     public private(set) var waiting: Bool?
     /// How asking for that went.
@@ -100,6 +102,7 @@ public final class FamilyWatchModel {
             busy = board.busy
             warning = board.warning
             waiting = board.waiting
+            turn = board.turn
             unavailable = false
             error = context.report(nil)
             if let id = watching?.id, let fresh = channels.first(where: { $0.id == id }) { watching = fresh }
@@ -111,6 +114,7 @@ public final class FamilyWatchModel {
                 busy = nil
                 warning = nil
                 waiting = nil
+                turn = nil
             } else if let apiError = context.report(error) {
                 self.error = apiError
                 busy = nil  // not known any more; a start finds out
@@ -159,6 +163,90 @@ public final class FamilyWatchModel {
         }
     }
 
+    // MARK: Taking turns
+
+    /// "1 h 25 min": how long the other person has been watching.
+    public var busyFor: String? {
+        guard busy?.reason == .watching, let since = busy?.since else { return nil }
+        let minutes = max(1, Int(now().timeIntervalSince(since) / 60))
+        let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
+        return hours == 0 ? "\(rest) min" : rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+
+    /// When they no longer have it to themselves, while that is still to come.
+    public var opensAt: Date? {
+        busy?.opens.flatMap { $0 > now() ? $0 : nil }
+    }
+
+    /// They've had it for long: this person may ask for it.
+    public var canAsk: Bool {
+        guard turn == nil, let opens = busy?.opens else { return false }
+        return opens <= now()
+    }
+
+    /// Why asking isn't possible, or how the asking stands.
+    public var turnMessage: String? {
+        if let turn {
+            let time = turn.at.formatted(date: .omitted, time: .shortened)
+            return turn.at > now()
+                ? "Live TV is yours at \(time), or sooner if they stop."
+                : "It's your turn. Pick a channel."
+        }
+        return switch busy?.blocked {
+        case .recording: "Something is being recorded too, so you can't ask for Live TV right now."
+        case .reserved: "Someone has Live TV reserved soon, so you can't ask for it right now."
+        case .asked: "Someone else has asked for Live TV already."
+        case .unknown: "You can't ask for Live TV right now."
+        case nil: nil
+        }
+    }
+
+    /// What can be asked for: not what's on already.
+    public var askable: [LiveChannel] { channels.filter { !isOn($0) } }
+
+    public func ask(for channel: LiveChannel, _ context: any GatewayContext) async -> Bool {
+        guard let client = context.client else { return false }
+        do {
+            let asked = try await client.familyAskForLiveTV(channelId: channel.id)
+            refreshRun += 1  // a list asked for before this doesn't know it yet
+            turn = asked
+            context.noteSuccess()
+            outcome = WriteOutcome(message: "You asked for Live TV", succeeded: true)
+            return true
+        } catch {
+            guard let apiError = APIError.from(error) else { return false }
+            context.note(apiError)
+            outcome = WriteOutcome(message: Self.askMessage(apiError), succeeded: false)
+            if case .server(409, _, _) = apiError { await refresh(context) }
+            return false
+        }
+    }
+
+    public func dontAsk(_ context: any GatewayContext) async {
+        guard let client = context.client else { return }
+        do {
+            try await client.familyEndTurn()
+            refreshRun += 1
+            turn = nil
+            context.noteSuccess()
+            outcome = WriteOutcome(message: "OK, they can keep watching", succeeded: true)
+        } catch {
+            guard let apiError = APIError.from(error) else { return }
+            context.note(apiError)
+            outcome = WriteOutcome(message: apiError.familyMessage, succeeded: false)
+        }
+    }
+
+    static func askMessage(_ error: APIError) -> String {
+        guard case .server(_, let code, _) = error else { return error.familyMessage }
+        return switch code {
+        case "free": "Live TV is free now. Pick a channel."
+        case "in_use": "You can't ask for Live TV right now."
+        case "reserved": "Someone has Live TV reserved, or asked for it first."
+        default: error.familyMessage
+        }
+    }
+
     /// Asks to be told when Live TV is free.
     public func tellMe(_ phone: PhoneToken, _ context: any GatewayContext) async {
         guard let client = context.client else { return }
@@ -201,6 +289,7 @@ public final class FamilyWatchModel {
     public var warningMessage: String? {
         guard let warning, watching != nil else { return nil }
         let time = warning.at.formatted(date: .omitted, time: .shortened)
+        if warning.turn == true { return "Someone else would like Live TV. This channel stops at \(time)." }
         return warning.takeOver
             ? "Paul needs Live TV. This channel stops at \(time)."
             : "Someone has Live TV reserved. This channel stops at \(time)."

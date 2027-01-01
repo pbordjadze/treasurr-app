@@ -31,21 +31,69 @@ enum Theme {
     }
 }
 
+/// Live TV has its own look: dark slate and steel blue, with tighter corners.
+enum LiveTheme {
+    static let background = Color(red: 0.125, green: 0.125, blue: 0.125)
+    static let bar = Color(red: 0.094, green: 0.094, blue: 0.125)
+    static let card = Color(red: 0.188, green: 0.188, blue: 0.251)
+    static let notice = Color(red: 0.125, green: 0.125, blue: 0.251)
+    static let steel = Color(red: 0.220, green: 0.443, blue: 0.624)
+    static let accent = Color(red: 0.561, green: 0.733, blue: 0.878)
+    static let live = Color(red: 0.776, green: 0.184, blue: 0.184)
+}
+
+extension EnvironmentValues {
+    /// Backgrounds, cards and bars as on Live TV. Sheets opened there follow.
+    @Entry var liveLook = false
+}
+
 /// The full-screen background behind every screen.
 struct NavyBackground: View {
+    @Environment(\.liveLook) private var live
+
+    init() {}
+
     var body: some View {
-        Theme.gradient.ignoresSafeArea()
+        if live {
+            LiveTheme.background.ignoresSafeArea()
+        } else {
+            Theme.gradient.ignoresSafeArea()
+        }
+    }
+}
+
+private struct FamilyCard: ViewModifier {
+    let padding: CGFloat
+    @Environment(\.liveLook) private var live
+
+    init(padding: CGFloat) {
+        self.padding = padding
+    }
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: live ? 12 : 22, style: .continuous)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(live ? LiveTheme.card : Theme.card, in: shape)
+            .overlay(shape.strokeBorder(live ? .clear : Theme.cardStroke))
+    }
+}
+
+private struct FamilyBar: ViewModifier {
+    @Environment(\.liveLook) private var live
+
+    init() {}
+
+    func body(content: Content) -> some View {
+        content.toolbarBackground(live ? LiveTheme.background : Theme.navy, for: .navigationBar)
     }
 }
 
 extension View {
     /// A rounded card on the navy background.
     func familyCard(padding: CGFloat = 18) -> some View {
-        self
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.cardStroke))
+        modifier(FamilyCard(padding: padding))
     }
 
     /// A big text field: large type, roomy, easy to hit.
@@ -65,7 +113,7 @@ extension View {
     /// The navigation bar: clear at the top, navy once something scrolls
     /// under it, so text never runs under the clock or the bar's buttons.
     func familyBar() -> some View {
-        toolbarBackground(Theme.navy, for: .navigationBar)
+        modifier(FamilyBar())
     }
 
     /// The way out of a sheet, in the same corner on every one.

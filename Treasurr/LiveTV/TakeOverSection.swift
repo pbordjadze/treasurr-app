@@ -54,7 +54,7 @@ struct TakeOverSection: View {
             }
             ForEach(model.reservations) { hold in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(hold.title ?? "Reserved")
+                    Text(hold.title ?? (hold.isTurn ? "Asked for a turn" : "Reserved"))
                     Text("\(name(hold)) · \(hold.start.formatted(date: .abbreviated, time: .shortened))")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

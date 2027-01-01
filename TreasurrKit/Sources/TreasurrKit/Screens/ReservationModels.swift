@@ -129,6 +129,9 @@ public final class ReservationsModel {
 
     static func message(_ error: APIError) -> String {
         if case .server(_, "reserved", _) = error { return "Someone else has reserved that time." }
+        if case .server(_, "in_use", _) = error {
+            return "Someone is watching right now. Pick something that starts at least half an hour from now."
+        }
         return error.familyMessage
     }
 }
