@@ -60,6 +60,8 @@ public struct LiveBoard: Decodable, Sendable {
     @OrEmpty public var channels: [LiveChannel]
     public let busy: LiveBusy?
     public let warning: LiveWarning?
+    /// This phone is told once Live TV is free; nil when the server can't.
+    public let waiting: Bool?
 }
 
 /// What this phone plays stops at `at`.
@@ -133,6 +135,16 @@ extension APIClient {
 
     public func familyStopWatching() async throws {
         _ = try await fetch("/v1/family/livetv/watch", method: "DELETE")
+    }
+
+    /// Where notifications to this phone go: Apple's token, in hex.
+    public func familyRegisterPhone(token: String) async throws {
+        _ = try await fetch("/v1/family/push", method: "PUT", body: try JSONEncoder().encode(["token": token]))
+    }
+
+    /// "Tell me when Live TV is free", or never mind.
+    public func familyWaitForLiveTV(_ wait: Bool) async throws {
+        _ = try await fetch("/v1/family/livetv/waiting", method: wait ? "POST" : "DELETE")
     }
 
     /// What a channel shows in the next days.

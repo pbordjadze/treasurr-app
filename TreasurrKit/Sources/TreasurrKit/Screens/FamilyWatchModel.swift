@@ -23,6 +23,10 @@ public final class FamilyWatchModel {
     public private(set) var channels: [LiveChannel] = []
     public private(set) var busy: LiveBusy?
     public private(set) var warning: LiveWarning?
+    /// This phone is told once Live TV is free; nil when that isn't offered.
+    public private(set) var waiting: Bool?
+    /// How asking for that went.
+    public private(set) var outcome: WriteOutcome?
     public private(set) var error: APIError?
     public private(set) var loaded = false
     /// The server doesn't offer watching in the app.
@@ -87,6 +91,7 @@ public final class FamilyWatchModel {
             channels = board.channels
             busy = board.busy
             warning = board.warning
+            waiting = board.waiting
             unavailable = false
             error = context.report(nil)
             if let id = watching?.id, let fresh = channels.first(where: { $0.id == id }) { watching = fresh }
@@ -97,6 +102,7 @@ public final class FamilyWatchModel {
                 channels = []
                 busy = nil
                 warning = nil
+                waiting = nil
             } else if let apiError = context.report(error) {
                 self.error = apiError
                 busy = nil  // not known any more; a start finds out
@@ -142,6 +148,42 @@ public final class FamilyWatchModel {
         case .reserved: "Someone has Live TV reserved, so other channels can't play right now." + join
         case .testing: "Paul is testing Live TV. It'll be back in a few minutes."
         case .watching, .unknown: "Someone else is watching, so other channels can't play right now." + join
+        }
+    }
+
+    /// Asks to be told when Live TV is free. `token` is Apple's for this phone;
+    /// nil when its owner doesn't allow notifications.
+    public func tellMe(token: String?, _ context: any GatewayContext) async {
+        guard let client = context.client else { return }
+        guard let token else {
+            outcome = WriteOutcome(
+                message: "Notifications are off. Turn them on in Settings, under Notifications, Paul's TV.", succeeded: false)
+            return
+        }
+        await change(to: true, "We'll tell you when Live TV is free", context) {
+            try await client.familyRegisterPhone(token: token)
+            try await client.familyWaitForLiveTV(true)
+        }
+    }
+
+    public func dontTellMe(_ context: any GatewayContext) async {
+        guard let client = context.client else { return }
+        await change(to: false, "OK, we won't tell you", context) { try await client.familyWaitForLiveTV(false) }
+    }
+
+    private func change(
+        to wanted: Bool, _ done: String, _ context: any GatewayContext, _ ask: () async throws -> Void
+    ) async {
+        do {
+            try await ask()
+            refreshRun += 1  // a list asked for before this doesn't know it yet
+            waiting = wanted
+            context.noteSuccess()
+            outcome = WriteOutcome(message: done, succeeded: true)
+        } catch {
+            guard let apiError = APIError.from(error) else { return }
+            context.note(apiError)
+            outcome = WriteOutcome(message: apiError.familyMessage, succeeded: false)
         }
     }
 

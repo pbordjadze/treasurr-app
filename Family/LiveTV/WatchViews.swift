@@ -18,6 +18,7 @@ struct WatchSection: View {
             if let message = model.busyMessage {
                 NoticeBanner(text: message, symbol: "person.2.fill")
             }
+            TellMeButton(model: model)
             if let error = model.error {
                 NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
             }
@@ -63,6 +64,51 @@ struct WatchSection: View {
         guard !text.isEmpty, model.channels.count > 12 else { return model.channels }
         return model.channels.filter {
             $0.name.localizedStandardContains(text) || $0.onNow(.now)?.title.localizedStandardContains(text) == true
+        }
+    }
+}
+
+/// While other channels can't play: a notification once they can. Not in
+/// Treasurr's look at Paul's TV, whose notifications would be another app's.
+private struct TellMeButton: View {
+    let model: FamilyWatchModel
+
+    @Environment(FamilyAppModel.self) private var app
+    @State private var asking = false
+
+    init(model: FamilyWatchModel) {
+        self.model = model
+    }
+
+    var body: some View {
+        if app.role == .app, let waiting = model.waiting {
+            if waiting {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("We'll tell you when Live TV is free.", systemImage: "bell.fill")
+                        .font(.headline)
+                    Button("Never mind") {
+                        Task { await model.dontTellMe(app) }
+                    }
+                    .font(.callout.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .tint(.white)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .familyCard(padding: 14)
+            } else if model.busy != nil {
+                Button {
+                    asking = true
+                    Task {
+                        await model.tellMe(token: await PhoneNotifications.shared.ask(), app)
+                        asking = false
+                    }
+                } label: {
+                    Label("Tell me when it's free", systemImage: "bell.badge")
+                }
+                .buttonStyle(.bigQuiet)
+                .disabled(asking)
+            }
         }
     }
 }

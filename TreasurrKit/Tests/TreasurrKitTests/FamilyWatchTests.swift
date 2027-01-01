@@ -72,6 +72,26 @@ struct FamilyWatchTests {
         #expect(model.canWatch(model.channels[0]))
     }
 
+    @Test func tellsWhenItsFree() async {
+        let gateway = FakeGateway { method, path, _ in
+            method == "GET" ? Self.board(#","busy":{"reason":"watching","channels":["c2"]},"waiting":false"#) : .empty(204)
+        }
+        let context = FakeContext(gateway)
+        let model = model()
+        #expect(model.waiting == nil)
+        await model.refresh(context)
+        #expect(model.waiting == false)
+        await model.tellMe(token: nil, context)
+        #expect(model.outcome?.succeeded == false)
+        #expect(await gateway.recorder.writes.isEmpty)
+        await model.tellMe(token: "ab", context)
+        #expect(model.waiting == true)
+        #expect(await gateway.recorder.writes.first?.bodyText == #"{"token":"ab"}"#)
+        await model.dontTellMe(context)
+        #expect(model.waiting == false)
+        #expect(await gateway.recorder.writes.count == 3)
+    }
+
     @Test func serverWithoutIt() async {
         let model = model()
         await model.refresh(FakeContext(FakeGateway { _, _, _ in .body(404, #"{"error":{"code":"not_found","message":""}}"#) }))

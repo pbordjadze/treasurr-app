@@ -110,6 +110,7 @@ struct LiveTVTab: View {
             await reservations.poll(app)
         }
         .outcomeToast(reservations.outcome)
+        .outcomeToast(watch.outcome)
         .sheet(isPresented: $reserving) {
             ReserveView(model: reservations, channels: watch.channels)
         }

@@ -2,7 +2,7 @@ import UIKit
 
 /// The apps stay upright on a phone, except while Live TV plays: then turning
 /// the phone fills the screen. An iPad turns always.
-final class ScreenTurning: NSObject, UIApplicationDelegate {
+class ScreenTurning: NSObject, UIApplicationDelegate {
     private static var allowed = false
 
     static func allow(_ allow: Bool) {
