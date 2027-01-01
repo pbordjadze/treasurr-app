@@ -6,6 +6,8 @@ import Observation
 @Observable
 public final class ReservationsModel {
     private var all: [LiveReservation] = []
+    /// Counts reserving and taking back, so a list asked for before one is dropped.
+    private var changes = 0
     /// Those that aren't over, soonest first.
     public var reservations: [LiveReservation] { all.filter { $0.end > now() } }
     /// The programmes of `guideFor`, by day, soonest first.
@@ -39,8 +41,10 @@ public final class ReservationsModel {
 
     public func refresh(_ context: any GatewayContext) async {
         guard let client = context.client else { return }
+        let asked = changes
         // Quiet: the tab has its own word about a server that doesn't answer.
-        if let list = try? await client.familyReservations() { all = list }
+        guard let list = try? await client.familyReservations(), asked == changes else { return }
+        all = list
     }
 
     public func guide(_ channel: LiveChannel, _ context: any GatewayContext) async {
@@ -89,6 +93,7 @@ public final class ReservationsModel {
         do {
             let new = try await client.familyReserve(channelId: channel.id, programme)
             context.noteSuccess()
+            changes += 1
             all = (all + [new]).sorted { $0.start < $1.start }
             let soon = programme.start < now().addingTimeInterval(Self.notice)
             outcome = WriteOutcome(
@@ -118,6 +123,7 @@ public final class ReservationsModel {
                 return
             }
         }
+        changes += 1
         all.removeAll { $0.id == reservation.id }
     }
 
@@ -134,6 +140,7 @@ public final class LiveHoldsModel {
     public private(set) var holds: [LiveHold] = []
     /// The server doesn't offer it (yet).
     public private(set) var unavailable = true
+    private var missing = false
     public private(set) var outcome: WriteOutcome?
 
     public init() {}
@@ -145,7 +152,7 @@ public final class LiveHoldsModel {
     public func poll(_ context: any GatewayContext) async {
         while !Task.isCancelled {
             await refresh(context)
-            try? await Task.sleep(for: .seconds(unavailable ? 300 : 20))
+            try? await Task.sleep(for: .seconds(missing ? 300 : 20))
         }
     }
 
@@ -154,8 +161,12 @@ public final class LiveHoldsModel {
         do {
             holds = try await client.liveHolds()
             unavailable = false
+            missing = false
         } catch {
-            if case .server(404, _, _)? = error as? APIError { unavailable = true }
+            if case .server(404, _, _)? = error as? APIError {
+                unavailable = true
+                missing = true
+            }
         }
     }
 
