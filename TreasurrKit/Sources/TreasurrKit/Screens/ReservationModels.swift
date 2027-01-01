@@ -86,8 +86,11 @@ public final class ReservationsModel {
         reservations.first { $0.start < programme.end && programme.start < $0.end }
     }
 
-    public func reserve(_ programme: LiveProgramme, _ context: any GatewayContext) async -> Bool {
-        guard let client = context.client, let channel = guideFor, !working else { return false }
+    /// On the channel whose guide is open, or the one given.
+    public func reserve(
+        _ programme: LiveProgramme, on given: LiveChannel? = nil, _ context: any GatewayContext
+    ) async -> Bool {
+        guard let client = context.client, let channel = given ?? guideFor, !working else { return false }
         working = true
         defer { working = false }
         do {
@@ -129,6 +132,9 @@ public final class ReservationsModel {
 
     static func message(_ error: APIError) -> String {
         if case .server(_, "reserved", _) = error { return "Someone else has reserved that time." }
+        if case .server(_, "in_use", _) = error {
+            return "Someone is watching right now. Pick something that starts at least half an hour from now."
+        }
         return error.familyMessage
     }
 }

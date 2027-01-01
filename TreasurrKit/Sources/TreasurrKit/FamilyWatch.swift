@@ -54,12 +54,32 @@ public struct LiveBusy: Decodable, Sendable, Hashable {
     public let reason: Reason
     /// On now: these can be joined, and nothing else can be watched.
     @OrEmpty public var channels: [String]
+    /// How long they've been watching, and from when somebody else may ask for it.
+    public let since: Date?
+    public let opens: Date?
+    /// Instead of `opens`: why nobody may ask.
+    public let blocked: Blocked?
+
+    public enum Blocked: String, Decodable, Sendable {
+        case recording, reserved, asked, unknown
+
+        public init(from decoder: any Decoder) throws {
+            self = Blocked(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+        }
+    }
+}
+
+/// What this person asked for: Live TV is theirs from `at`.
+public struct LiveTurn: Decodable, Sendable, Hashable {
+    public let channelId: String
+    public let at: Date
 }
 
 public struct LiveBoard: Decodable, Sendable {
     @OrEmpty public var channels: [LiveChannel]
     public let busy: LiveBusy?
     public let warning: LiveWarning?
+    public let turn: LiveTurn?
     /// This phone is told once Live TV is free; nil when the server can't.
     public let waiting: Bool?
 }
@@ -69,6 +89,8 @@ public struct LiveWarning: Decodable, Sendable, Hashable {
     public let at: Date
     /// Paul needs the connection, rather than a reservation.
     public let takeOver: Bool
+    /// Somebody else asked for their turn.
+    public let turn: Bool?
 }
 
 /// Live TV booked for a channel and a time. It never says by whom.
@@ -95,8 +117,50 @@ public struct LiveHold: Decodable, Sendable, Hashable, Identifiable {
     public let start: Date
     public let end: Date
     public let takeOver: Bool?
+    public let turn: Bool?
 
     public var isTakeOver: Bool { takeOver ?? false }
+    /// Asked for after somebody else had it for hours.
+    public var isTurn: Bool { turn ?? false }
+}
+
+/// A live game on one channel, as the channel guide tells it.
+public struct LiveGame: Codable, Sendable, Hashable, Identifiable {
+    public let channelId: String
+    /// "basketball", "soccer"…; new ones may turn up.
+    public let sport: String
+    public let league: String
+    public let title: String
+    /// Two, when the guide names them.
+    public let teams: [String]?
+    public let venue: String?
+    public let start: Date
+    public let end: Date
+
+    public var id: String { "\(channelId) \(start.timeIntervalSince1970)" }
+
+    /// "Northport vs Eastvale", or the guide's own title.
+    public var name: String {
+        guard let teams, teams.count == 2 else { return title }
+        return "\(teams[0]) vs \(teams[1])"
+    }
+
+    public func isOn(_ date: Date) -> Bool { start <= date && date < end }
+
+    /// To reserve it.
+    public var programme: LiveProgramme { LiveProgramme(title: name, start: start, end: end) }
+}
+
+/// A league's games, soonest first.
+public struct LiveLeague: Sendable, Hashable, Identifiable {
+    public let name: String
+    public let sport: String
+    public let games: [LiveGame]
+    public var id: String { name }
+}
+
+struct LiveGames: Decodable, Sendable {
+    @OrEmpty var games: [LiveGame]
 }
 
 struct LiveProgrammes: Decodable, Sendable {
@@ -145,6 +209,23 @@ extension APIClient {
     /// "Tell me when Live TV is free", or never mind.
     public func familyWaitForLiveTV(_ wait: Bool) async throws {
         _ = try await fetch("/v1/family/livetv/waiting", method: wait ? "POST" : "DELETE")
+    }
+
+    /// Asks for Live TV, once whoever watches has had it for long.
+    public func familyAskForLiveTV(channelId: String) async throws -> LiveTurn {
+        try Self.decode(
+            LiveTurn.self,
+            from: try await fetch(
+                "/v1/family/livetv/turn", method: "POST", body: try JSONEncoder().encode(["channelId": channelId])))
+    }
+
+    public func familyEndTurn() async throws {
+        _ = try await fetch("/v1/family/livetv/turn", method: "DELETE")
+    }
+
+    public func familyLiveGames() async throws -> [LiveGame] {
+        let list: LiveGames = try await get("/v1/family/livetv/games")
+        return list.games
     }
 
     /// What a channel shows in the next days.

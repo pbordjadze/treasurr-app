@@ -4,20 +4,23 @@ import TreasurrKit
 /// The channels on the Live TV tab. Tap one and it plays.
 struct WatchSection: View {
     let model: FamilyWatchModel
+    let reservations: ReservationsModel
 
     @Environment(FamilyAppModel.self) private var app
     @State private var filter = ""
+    @State private var shows = LiveFilter.all
+    /// Here rather than in the panel, which comes and goes with the list.
+    @State private var asking = false
 
-    init(model: FamilyWatchModel) {
+    init(model: FamilyWatchModel, reservations: ReservationsModel) {
         self.model = model
+        self.reservations = reservations
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             FamilySectionTitle(text: "Watch now", symbol: "play.tv.fill")
-            if let message = model.busyMessage {
-                NoticeBanner(text: message, symbol: "person.2.fill")
-            }
+            BusyPanel(model: model) { asking = true }
             TellMeButton(model: model)
             if let error = model.error {
                 NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
@@ -34,28 +37,53 @@ struct WatchSection: View {
                         .frame(maxWidth: .infinity, minHeight: 80)
                 }
             }
-            if model.channels.count > 12 {
-                HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.white.opacity(0.7))
-                    TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                }
-                .familyField()
+            if !model.sports.isEmpty {
+                LiveFilterPicker(sports: model.sports, shows: $shows)
             }
-            LazyVStack(spacing: 10) {
-                ForEach(shown) { channel in
-                    LiveChannelRow(channel: channel, model: model) {
-                        Task { await model.watch(channel, app) }
-                    }
+            if let sport = shows.sport(of: model.sports) {
+                ForEach(model.leagues(sport.isEmpty ? nil : sport)) { league in
+                    LeagueCard(league: league, model: model, reservations: reservations)
                 }
             }
-            if shown.isEmpty, !model.channels.isEmpty {
-                Text("No channel by that name. You can ask Paul for it below.")
-                    .font(.callout)
+            if listsChannels { channelList }
+        }
+        .sheet(isPresented: $asking) {
+            AskForLiveTV(model: model)
+        }
+    }
+
+    /// Also when the sport that was picked has no games any more.
+    private var listsChannels: Bool {
+        if case .sport(let sport) = shows { return !model.sports.contains(sport) }
+        return true
+    }
+
+    @ViewBuilder private var channelList: some View {
+        if !model.sports.isEmpty {
+            FamilySectionTitle(text: "All channels", symbol: "tv")
+                .padding(.top, 8)
+        }
+        if model.channels.count > 12 {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass")
                     .foregroundStyle(.white.opacity(0.7))
+                TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
             }
+            .familyField()
+        }
+        LazyVStack(spacing: 10) {
+            ForEach(shown) { channel in
+                LiveChannelRow(channel: channel, model: model) {
+                    Task { await model.watch(channel, app) }
+                }
+            }
+        }
+        if shown.isEmpty, !model.channels.isEmpty {
+            Text("No channel by that name. You can ask Paul for it below.")
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.7))
         }
     }
 
@@ -65,6 +93,141 @@ struct WatchSection: View {
         return model.channels.filter {
             $0.name.localizedStandardContains(text) || $0.onNow(.now)?.title.localizedStandardContains(text) == true
         }
+    }
+}
+
+/// Somebody else has Live TV: for how long already, when it opens up, and the
+/// way to ask for it after that.
+private struct BusyPanel: View {
+    let model: FamilyWatchModel
+    let onAsk: () -> Void
+
+    @Environment(FamilyAppModel.self) private var app
+
+    init(model: FamilyWatchModel, onAsk: @escaping () -> Void) {
+        self.model = model
+        self.onAsk = onAsk
+    }
+
+    var body: some View {
+        if let message = model.busyMessage {
+            Label {
+                Text(message)
+            } icon: {
+                Image(systemName: "person.2.fill")
+                    .foregroundStyle(Theme.gold)
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(LiveTheme.notice, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            if let time = model.busyFor {
+                HStack(spacing: 8) {
+                    fact("Watching for", time)
+                    if let opens = model.opensAt {
+                        fact("Opens up at", opens.formatted(date: .omitted, time: .shortened))
+                    } else if model.canAsk {
+                        fact("Open to others", "Now", color: Theme.mint)
+                    }
+                }
+            }
+        }
+        if let message = model.turnMessage {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(message, systemImage: model.turn == nil ? "info.circle.fill" : "checkmark.circle.fill")
+                    .font(.headline)
+                if model.turn != nil {
+                    Button("Never mind") {
+                        Task { await model.dontAsk(app) }
+                    }
+                    .font(.callout.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .tint(.white)
+                }
+            }
+            .familyCard(padding: 14)
+        }
+        if model.canAsk {
+            Button("Ask for Live TV", action: onAsk)
+                .buttonStyle(.big)
+            Text("They've had it for a long time. They get a 5 minute warning, then it's yours.")
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.7))
+        }
+    }
+
+    private func fact(_ label: String, _ value: String, color: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.7))
+            Text(value)
+                .font(.title2.bold())
+                .foregroundStyle(color)
+        }
+        .familyCard(padding: 14)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Which channel to ask for.
+private struct AskForLiveTV: View {
+    let model: FamilyWatchModel
+
+    @Environment(FamilyAppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var working = false
+
+    init(model: FamilyWatchModel) {
+        self.model = model
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Text("What would you like to watch?")
+                        .font(.title2.bold())
+                        .padding(.bottom, 6)
+                    ForEach(model.askable) { channel in
+                        Button {
+                            working = true
+                            Task {
+                                // A refusal shows on the tab under this.
+                                _ = await model.ask(for: channel, app)
+                                dismiss()
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(channel.name)
+                                    .font(.headline)
+                                if let on = channel.onNow(.now) {
+                                    Text(on.title)
+                                        .font(.callout)
+                                        .foregroundStyle(.white.opacity(0.8))
+                                }
+                            }
+                            .multilineTextAlignment(.leading)
+                            .familyCard(padding: 14)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(working)
+                    }
+                }
+                .padding(20)
+                .readableWidth(680)
+            }
+            .background(NavyBackground())
+            .navigationTitle("Ask for Live TV")
+            .navigationBarTitleDisplayMode(.inline)
+            .familyCloseButton(dismiss)
+            .familyBar()
+        }
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
+        .tint(LiveTheme.accent)
     }
 }
 
@@ -135,7 +298,7 @@ struct LiveChannelRow: View {
                             .font(.callout)
                             .foregroundStyle(.white.opacity(0.8))
                             .lineLimit(2)
-                        ProgressLine(value: Self.progress(of: on), tint: Theme.sky)
+                        ProgressLine(value: Self.progress(of: on), tint: LiveTheme.accent)
                             .frame(maxWidth: 160)
                             .accessibilityHidden(true)
                     }
@@ -150,7 +313,11 @@ struct LiveChannelRow: View {
                 if can {
                     Image(systemName: "play.circle.fill")
                         .font(.title)
-                        .foregroundStyle(Theme.sky)
+                        .foregroundStyle(LiveTheme.accent)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "lock.fill")
+                        .foregroundStyle(.white.opacity(0.7))
                         .accessibilityHidden(true)
                 }
             }
@@ -206,7 +373,7 @@ struct WatchView: View {
         .persistentSystemOverlays(wide ? .hidden : .automatic)
         .preferredColorScheme(.dark)
         .fontDesign(.rounded)
-        .tint(Theme.sky)
+        .tint(LiveTheme.accent)
         .onAppear {
             ScreenTurning.allow(true)
             UIApplication.shared.isIdleTimerDisabled = true
@@ -304,6 +471,7 @@ struct WatchView: View {
                     Task { await model.again(app) }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(LiveTheme.steel)
                 // On its side there's no other way out.
                 if wide {
                     Button("Close") { model.stop(app) }

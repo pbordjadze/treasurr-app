@@ -44,8 +44,9 @@ struct FamilyWatchTests {
 
     @Test func saysWhenSomeoneElseWatches() async {
         let calls = Counter()
-        let context = FakeContext(FakeGateway { _, _, _ in
-            switch calls.next() {
+        let context = FakeContext(FakeGateway { _, path, _ in
+            if path.hasSuffix("games") { return .body(200, #"{"games":[]}"#) }
+            return switch calls.next() {
             case 1: Self.board(#","busy":{"reason":"watching","channels":["c2"]}"#)
             case 2: Self.board(#","busy":{"reason":"recording","channels":["c1"]}"#)
             case 3: Self.board(#","busy":{"reason":"testing","channels":[]}"#)
@@ -70,6 +71,83 @@ struct FamilyWatchTests {
         while model.busy != nil { await Task.yield() }
         poll.cancel()
         #expect(model.canWatch(model.channels[0]))
+    }
+
+    @Test func takesTurns() async throws {
+        let calls = Counter()
+        let context = FakeContext(FakeGateway { method, path, _ in
+            switch (method, path) {
+            case ("POST", "/v1/family/livetv/turn"):
+                calls.next() == 1
+                    ? .body(409, #"{"error":{"code":"reserved","message":"x"}}"#)
+                    : .body(201, #"{"channelId":"c1","at":"2026-12-05T23:20:00Z"}"#)
+            case ("DELETE", _): .empty(204)
+            default: Self.board(#","busy":{"reason":"watching","channels":["c2"],"since":"2026-12-05T19:00:00Z","opens":"2026-12-05T23:00:00Z"}"#)
+            }
+        })
+        let clock = SetClock(try Date("2026-12-05T20:25:00Z", strategy: .iso8601))
+        let model = model(now: { clock.date })
+        await model.refresh(context)
+        #expect(model.busyFor == "1 h 25 min")
+        #expect(model.opensAt != nil)
+        #expect(!model.canAsk)
+        clock.date += 3 * 3600
+        await model.refresh(context)
+        #expect(model.opensAt == nil)
+        #expect(model.canAsk)
+        #expect(model.askable.map(\.id) == ["c1"])
+        #expect(await !model.ask(for: model.channels[0], context))
+        #expect(model.outcome?.message == "Someone has Live TV reserved, or asked for it first.")
+        clock.date = try Date("2026-12-05T23:15:00Z", strategy: .iso8601)
+        #expect(await model.ask(for: model.channels[0], context))
+        #expect(!model.canAsk)
+        #expect(model.turnMessage?.hasPrefix("Live TV is yours at") == true)
+        await model.dontAsk(context)
+        #expect(model.turn == nil && model.turnMessage == nil)
+        // Once its time has come.
+        #expect(await model.ask(for: model.channels[0], context))
+        clock.date += 600
+        #expect(await model.ask(for: model.channels[0], context))
+        #expect(model.turnMessage == "It's your turn. Pick a channel.")
+    }
+
+    @Test func listsGamesByLeague() async throws {
+        let asked = Counter()
+        let context = FakeContext(FakeGateway { _, path, _ in
+            guard path == "/v1/family/livetv/games" else { return Self.board() }
+            return asked.next() > 1 ? .empty(503) : .body(200, #"""
+                {"games":[
+                  {"channelId":"c2","sport":"soccer","league":"Premier League","title":"Premier League","teams":["Northport","Eastvale"],"start":"2026-12-05T18:00:00Z","end":"2026-12-05T20:00:00Z"},
+                  {"channelId":"c1","sport":"basketball","league":"College Basketball","title":"College Basketball","venue":"Harbor Arena","start":"2026-12-05T19:00:00Z","end":"2026-12-05T21:00:00Z"},
+                  {"channelId":"c2","sport":"soccer","league":"Premier League","title":"Premier League","start":"2026-12-05T21:00:00Z","end":"2026-12-05T23:00:00Z"},
+                  {"channelId":"gone","sport":"hockey","league":"NHL","title":"NHL Hockey","start":"2026-12-05T21:00:00Z","end":"2026-12-05T23:00:00Z"}]}
+                """#)
+        })
+        let clock = SetClock(try Date("2026-12-05T18:30:00Z", strategy: .iso8601))
+        let model = model(now: { clock.date })
+        await model.refresh(context)
+        await model.refresh(context)
+        #expect(asked.next() == 2)  // once for both
+        #expect(model.leagues().map(\.name) == ["Premier League", "College Basketball"])
+        #expect(model.sports == ["soccer", "basketball"])
+        #expect(model.leagues("soccer").first?.games.map(\.name) == ["Northport vs Eastvale", "Premier League"])
+        let game = try #require(model.leagues().first?.games.first)
+        #expect(model.isLive(game))
+        #expect(model.channel(of: game)?.name == "Goal TV")
+        // The next answer fails: what's known stays, without what is over.
+        clock.date += 2 * 3600
+        await model.refresh(context)
+        #expect(model.leagues("soccer").first?.games.count == 1)
+    }
+
+    @Test func saysWhyThereIsNoTurn() async {
+        let context = FakeContext(FakeGateway { _, _, _ in
+            Self.board(#","busy":{"reason":"watching","channels":["c2"],"since":"2026-12-05T19:00:00Z","blocked":"recording"}"#)
+        })
+        let model = model()
+        await model.refresh(context)
+        #expect(!model.canAsk)
+        #expect(model.turnMessage?.hasPrefix("Something is being recorded") == true)
     }
 
     @Test func tellsWhenItsFree() async {
@@ -222,5 +300,18 @@ struct FamilyWatchTests {
         await model.watch(Self.channel, context)
         #expect(model.phase == .failed(message))
         #expect(model.watching != nil)
+    }
+}
+
+/// A time that a test moves.
+private final class SetClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Date
+
+    init(_ date: Date) { value = date }
+
+    var date: Date {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }

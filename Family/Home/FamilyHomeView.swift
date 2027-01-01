@@ -22,7 +22,12 @@ struct FamilyHomeView: View {
     var body: some View {
         // Always a TabView, so Home isn't rebuilt (losing its place) when
         // Live TV turns up; without Live TV the tab bar is hidden.
-        TabView(selection: Binding { app.tab } set: { app.tab = $0 }) {
+        TabView(selection: Binding {
+            home.hasLiveTV ? app.tab : .home
+        } set: { tab in
+            // A notification can ask for Live TV before its tab is there.
+            if home.hasLiveTV { app.tab = tab }
+        }) {
             Tab("Home", systemImage: "house.fill", value: FamilyAppModel.Tab.home) {
                 homeTab
             }
@@ -95,6 +100,8 @@ struct FamilyHomeView: View {
             }
             .background(NavyBackground())
             .toolbar(home.hasLiveTV ? .visible : .hidden, for: .tabBar)
+            .toolbarBackground(Theme.bar, for: .tabBar)
+            .toolbarBackgroundVisibility(.visible, for: .tabBar)
             .refreshable { await refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

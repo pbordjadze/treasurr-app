@@ -11,13 +11,16 @@ enum ThisDevice {
 /// Paul's colors: dark blue. The app is always dark, so white
 /// text sits on navy everywhere and contrast stays high.
 enum Theme {
-    static let navy = Color(red: 0.039, green: 0.098, blue: 0.247)
-    static let deep = Color(red: 0.020, green: 0.051, blue: 0.141)
-    static let blue = Color(red: 0.078, green: 0.196, blue: 0.459)
+    static let navy = Color(red: 0.024, green: 0.059, blue: 0.169)
+    static let deep = Color(red: 0.012, green: 0.031, blue: 0.102)
+    static let blue = Color(red: 0.141, green: 0.314, blue: 0.706)
     static let bright = Color(red: 0.247, green: 0.459, blue: 0.937)
     static let sky = Color(red: 0.710, green: 0.800, blue: 1.0)
     static let gold = Color(red: 1.0, green: 0.788, blue: 0.341)
     static let mint = Color(red: 0.392, green: 0.890, blue: 0.639)
+
+    /// Behind the tabs.
+    static let bar = Color(red: 0.016, green: 0.039, blue: 0.118)
 
     /// Cards and fields on the navy background.
     static let card = Color.white.opacity(0.08)
@@ -26,26 +29,74 @@ enum Theme {
 
     static var gradient: LinearGradient {
         LinearGradient(
-            colors: [Color(red: 0.067, green: 0.161, blue: 0.392), navy, deep],
+            colors: [Color(red: 0.039, green: 0.102, blue: 0.271), navy, deep],
             startPoint: .top, endPoint: .bottom)
     }
 }
 
+/// Live TV has its own look: dark slate and steel blue, with tighter corners.
+enum LiveTheme {
+    static let background = Color(red: 0.125, green: 0.125, blue: 0.125)
+    static let bar = Color(red: 0.094, green: 0.094, blue: 0.125)
+    static let card = Color(red: 0.188, green: 0.188, blue: 0.251)
+    static let notice = Color(red: 0.125, green: 0.125, blue: 0.251)
+    static let steel = Color(red: 0.122, green: 0.337, blue: 0.549)
+    static let accent = Color(red: 0.561, green: 0.733, blue: 0.878)
+    static let live = Color(red: 0.776, green: 0.184, blue: 0.184)
+}
+
+extension EnvironmentValues {
+    /// Backgrounds, cards and bars as on Live TV. Sheets opened there follow.
+    @Entry var liveLook = false
+}
+
 /// The full-screen background behind every screen.
 struct NavyBackground: View {
+    @Environment(\.liveLook) private var live
+
+    init() {}
+
     var body: some View {
-        Theme.gradient.ignoresSafeArea()
+        if live {
+            LiveTheme.background.ignoresSafeArea()
+        } else {
+            Theme.gradient.ignoresSafeArea()
+        }
+    }
+}
+
+private struct FamilyCard: ViewModifier {
+    let padding: CGFloat
+    @Environment(\.liveLook) private var live
+
+    init(padding: CGFloat) {
+        self.padding = padding
+    }
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: live ? 12 : 22, style: .continuous)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(live ? LiveTheme.card : Theme.card, in: shape)
+            .overlay(shape.strokeBorder(live ? .clear : Theme.cardStroke))
+    }
+}
+
+private struct FamilyBar: ViewModifier {
+    @Environment(\.liveLook) private var live
+
+    init() {}
+
+    func body(content: Content) -> some View {
+        content.toolbarBackground(live ? LiveTheme.background : Theme.navy, for: .navigationBar)
     }
 }
 
 extension View {
     /// A rounded card on the navy background.
     func familyCard(padding: CGFloat = 18) -> some View {
-        self
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.cardStroke))
+        modifier(FamilyCard(padding: padding))
     }
 
     /// A big text field: large type, roomy, easy to hit.
@@ -65,7 +116,7 @@ extension View {
     /// The navigation bar: clear at the top, navy once something scrolls
     /// under it, so text never runs under the clock or the bar's buttons.
     func familyBar() -> some View {
-        toolbarBackground(Theme.navy, for: .navigationBar)
+        modifier(FamilyBar())
     }
 
     /// The way out of a sheet, in the same corner on every one.

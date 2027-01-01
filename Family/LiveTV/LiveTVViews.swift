@@ -34,7 +34,7 @@ struct LiveTVTab: View {
                         FamilyReplaySection(model: replay)
                     }
                     if !watch.unavailable {
-                        WatchSection(model: watch)
+                        WatchSection(model: watch, reservations: reservations)
                         ReservationsSection(model: reservations, channels: watch.channels) {
                             reserving = true
                         }
@@ -121,6 +121,8 @@ struct LiveTVTab: View {
         }) {
             WatchView(model: watch, help: help)
         }
+        .toolbarBackground(LiveTheme.bar, for: .tabBar)
+        .toolbarBackgroundVisibility(.visible, for: .tabBar)
         .task(id: scenePhase) {
             // Where their TV is, every few seconds while this shows.
             guard scenePhase == .active else { return }
@@ -136,6 +138,8 @@ struct LiveTVTab: View {
         }) {
             HelpView(help: help)
         }
+        .tint(LiveTheme.accent)
+        .environment(\.liveLook, true)
     }
 }
 
