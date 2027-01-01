@@ -25,3 +25,7 @@ messages, branch names, pull requests and CI output. Comments like "A13" or "D24
 - The project file is generated from `project.yml` by XcodeGen. Add files under `Treasurr/`, `Family/` or `Shared/`.
 - A view built from another file that has `@State private var` gets an explicit `init`, so the memberwise
   initializer can't become private.
+- CI tests TreasurrKit on Linux and builds both apps on GitHub's macOS runners. Never add a self-hosted runner: a
+  stranger's pull request would run on it.
+- To put a build on TestFlight: Actions > TestFlight > Run workflow, on `main`, with "Upload" ticked. Only the owner
+  gets it. Its secrets are listed at the top of `testflight.yml`.
