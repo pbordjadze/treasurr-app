@@ -91,6 +91,7 @@ struct FamilyWatchTests {
         #expect(model.opensAt != nil)
         #expect(!model.canAsk)
         clock.date += 3 * 3600
+        await model.refresh(context)
         #expect(model.opensAt == nil)
         #expect(model.canAsk)
         #expect(model.askable.map(\.id) == ["c1"])
@@ -100,10 +101,42 @@ struct FamilyWatchTests {
         #expect(await model.ask(for: model.channels[0], context))
         #expect(!model.canAsk)
         #expect(model.turnMessage?.hasPrefix("Live TV is yours at") == true)
-        clock.date += 600
-        #expect(model.turnMessage == "It's your turn. Pick a channel.")
         await model.dontAsk(context)
         #expect(model.turn == nil && model.turnMessage == nil)
+        // Once its time has come.
+        #expect(await model.ask(for: model.channels[0], context))
+        clock.date += 600
+        #expect(await model.ask(for: model.channels[0], context))
+        #expect(model.turnMessage == "It's your turn. Pick a channel.")
+    }
+
+    @Test func listsGamesByLeague() async throws {
+        let asked = Counter()
+        let context = FakeContext(FakeGateway { _, path, _ in
+            guard path == "/v1/family/livetv/games" else { return Self.board() }
+            return asked.next() > 1 ? .empty(503) : .body(200, #"""
+                {"games":[
+                  {"channelId":"c2","sport":"soccer","league":"Premier League","title":"Premier League","teams":["Northport","Eastvale"],"start":"2026-12-05T18:00:00Z","end":"2026-12-05T20:00:00Z"},
+                  {"channelId":"c1","sport":"basketball","league":"College Basketball","title":"College Basketball","venue":"Harbor Arena","start":"2026-12-05T19:00:00Z","end":"2026-12-05T21:00:00Z"},
+                  {"channelId":"c2","sport":"soccer","league":"Premier League","title":"Premier League","start":"2026-12-05T21:00:00Z","end":"2026-12-05T23:00:00Z"},
+                  {"channelId":"gone","sport":"hockey","league":"NHL","title":"NHL Hockey","start":"2026-12-05T21:00:00Z","end":"2026-12-05T23:00:00Z"}]}
+                """#)
+        })
+        let clock = SetClock(try Date("2026-12-05T18:30:00Z", strategy: .iso8601))
+        let model = model(now: { clock.date })
+        await model.refresh(context)
+        await model.refresh(context)
+        #expect(asked.next() == 2)  // once for both
+        #expect(model.leagues().map(\.name) == ["Premier League", "College Basketball"])
+        #expect(model.sports == ["soccer", "basketball"])
+        #expect(model.leagues("soccer").first?.games.map(\.name) == ["Northport vs Eastvale", "Premier League"])
+        let game = try #require(model.leagues().first?.games.first)
+        #expect(model.isLive(game))
+        #expect(model.channel(of: game)?.name == "Goal TV")
+        // The next answer fails: what's known stays, without what is over.
+        clock.date += 2 * 3600
+        await model.refresh(context)
+        #expect(model.leagues("soccer").first?.games.count == 1)
     }
 
     @Test func saysWhyThereIsNoTurn() async {

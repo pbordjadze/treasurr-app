@@ -86,8 +86,11 @@ public final class ReservationsModel {
         reservations.first { $0.start < programme.end && programme.start < $0.end }
     }
 
-    public func reserve(_ programme: LiveProgramme, _ context: any GatewayContext) async -> Bool {
-        guard let client = context.client, let channel = guideFor, !working else { return false }
+    /// On the channel whose guide is open, or the one given.
+    public func reserve(
+        _ programme: LiveProgramme, on given: LiveChannel? = nil, _ context: any GatewayContext
+    ) async -> Bool {
+        guard let client = context.client, let channel = given ?? guideFor, !working else { return false }
         working = true
         defer { working = false }
         do {

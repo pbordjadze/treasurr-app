@@ -4,14 +4,17 @@ import TreasurrKit
 /// The channels on the Live TV tab. Tap one and it plays.
 struct WatchSection: View {
     let model: FamilyWatchModel
+    let reservations: ReservationsModel
 
     @Environment(FamilyAppModel.self) private var app
     @State private var filter = ""
+    @State private var shows = LiveFilter.all
     /// Here rather than in the panel, which comes and goes with the list.
     @State private var asking = false
 
-    init(model: FamilyWatchModel) {
+    init(model: FamilyWatchModel, reservations: ReservationsModel) {
         self.model = model
+        self.reservations = reservations
     }
 
     var body: some View {
@@ -34,31 +37,53 @@ struct WatchSection: View {
                         .frame(maxWidth: .infinity, minHeight: 80)
                 }
             }
-            if model.channels.count > 12 {
-                HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.white.opacity(0.7))
-                    TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                }
-                .familyField()
+            if !model.sports.isEmpty {
+                LiveFilterPicker(sports: model.sports, shows: $shows)
             }
-            LazyVStack(spacing: 10) {
-                ForEach(shown) { channel in
-                    LiveChannelRow(channel: channel, model: model) {
-                        Task { await model.watch(channel, app) }
-                    }
+            if let sport = shows.sport(of: model.sports) {
+                ForEach(model.leagues(sport.isEmpty ? nil : sport)) { league in
+                    LeagueCard(league: league, model: model, reservations: reservations)
                 }
             }
-            if shown.isEmpty, !model.channels.isEmpty {
-                Text("No channel by that name. You can ask Paul for it below.")
-                    .font(.callout)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
+            if listsChannels { channelList }
         }
         .sheet(isPresented: $asking) {
             AskForLiveTV(model: model)
+        }
+    }
+
+    /// Also when the sport that was picked has no games any more.
+    private var listsChannels: Bool {
+        if case .sport(let sport) = shows { return !model.sports.contains(sport) }
+        return true
+    }
+
+    @ViewBuilder private var channelList: some View {
+        if !model.sports.isEmpty {
+            FamilySectionTitle(text: "All channels", symbol: "tv")
+                .padding(.top, 8)
+        }
+        if model.channels.count > 12 {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.white.opacity(0.7))
+                TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+            }
+            .familyField()
+        }
+        LazyVStack(spacing: 10) {
+            ForEach(shown) { channel in
+                LiveChannelRow(channel: channel, model: model) {
+                    Task { await model.watch(channel, app) }
+                }
+            }
+        }
+        if shown.isEmpty, !model.channels.isEmpty {
+            Text("No channel by that name. You can ask Paul for it below.")
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.7))
         }
     }
 
@@ -446,6 +471,7 @@ struct WatchView: View {
                     Task { await model.again(app) }
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(LiveTheme.steel)
                 // On its side there's no other way out.
                 if wide {
                     Button("Close") { model.stop(app) }

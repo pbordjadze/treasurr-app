@@ -34,7 +34,7 @@ struct LiveTVTab: View {
                         FamilyReplaySection(model: replay)
                     }
                     if !watch.unavailable {
-                        WatchSection(model: watch)
+                        WatchSection(model: watch, reservations: reservations)
                         ReservationsSection(model: reservations, channels: watch.channels) {
                             reserving = true
                         }

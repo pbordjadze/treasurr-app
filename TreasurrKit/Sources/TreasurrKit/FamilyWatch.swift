@@ -124,6 +124,45 @@ public struct LiveHold: Decodable, Sendable, Hashable, Identifiable {
     public var isTurn: Bool { turn ?? false }
 }
 
+/// A live game on one channel, as the channel guide tells it.
+public struct LiveGame: Codable, Sendable, Hashable, Identifiable {
+    public let channelId: String
+    /// "basketball", "soccer"…; new ones may turn up.
+    public let sport: String
+    public let league: String
+    public let title: String
+    /// Two, when the guide names them.
+    public let teams: [String]?
+    public let venue: String?
+    public let start: Date
+    public let end: Date
+
+    public var id: String { "\(channelId) \(start.timeIntervalSince1970)" }
+
+    /// "Northport vs Eastvale", or the guide's own title.
+    public var name: String {
+        guard let teams, teams.count == 2 else { return title }
+        return "\(teams[0]) vs \(teams[1])"
+    }
+
+    public func isOn(_ date: Date) -> Bool { start <= date && date < end }
+
+    /// To reserve it.
+    public var programme: LiveProgramme { LiveProgramme(title: name, start: start, end: end) }
+}
+
+/// A league's games, soonest first.
+public struct LiveLeague: Sendable, Hashable, Identifiable {
+    public let name: String
+    public let sport: String
+    public let games: [LiveGame]
+    public var id: String { name }
+}
+
+struct LiveGames: Decodable, Sendable {
+    @OrEmpty var games: [LiveGame]
+}
+
 struct LiveProgrammes: Decodable, Sendable {
     @OrEmpty var programmes: [LiveProgramme]
 }
@@ -182,6 +221,11 @@ extension APIClient {
 
     public func familyEndTurn() async throws {
         _ = try await fetch("/v1/family/livetv/turn", method: "DELETE")
+    }
+
+    public func familyLiveGames() async throws -> [LiveGame] {
+        let list: LiveGames = try await get("/v1/family/livetv/games")
+        return list.games
     }
 
     /// What a channel shows in the next days.

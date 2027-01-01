@@ -48,6 +48,12 @@ public final class FamilyWatchModel {
     /// Why another channel was refused while this one plays on.
     public private(set) var refusal: String?
 
+    /// The time as of the last list. The screen's times go by this one: it's
+    /// kept, so they move on even when the list is the same as before.
+    private var checkedAt: Date
+    private var allGames: [LiveGame] = []
+    private var gamesAt: Date?
+
     private let cache: ResponseCache
     private let now: @Sendable () -> Date
     private let pollEvery: Duration
@@ -76,6 +82,7 @@ public final class FamilyWatchModel {
         self.pollEvery = pollEvery
         self.recoverAfter = recoverAfter
         self.now = now
+        checkedAt = now()
     }
 
     // MARK: The list
@@ -123,7 +130,42 @@ public final class FamilyWatchModel {
                 return
             }
         }
+        checkedAt = now()
         loaded = true
+        await refreshGames(client)
+    }
+
+    // MARK: Games
+
+    /// By league, those with the soonest game first. Only on channels in the list.
+    public func leagues(_ sport: String? = nil) -> [LiveLeague] {
+        let ids = Set(channels.map(\.id))
+        var order: [String] = []
+        var byLeague: [String: [LiveGame]] = [:]
+        for game in allGames where game.end > checkedAt && ids.contains(game.channelId) && (sport ?? game.sport) == game.sport {
+            if byLeague[game.league] == nil { order.append(game.league) }
+            byLeague[game.league, default: []].append(game)
+        }
+        return order.map { LiveLeague(name: $0, sport: byLeague[$0]?.first?.sport ?? "", games: byLeague[$0] ?? []) }
+    }
+
+    /// The sports that have games, in the same order.
+    public var sports: [String] {
+        var seen = Set<String>()
+        return leagues().map(\.sport).filter { seen.insert($0).inserted }
+    }
+
+    public func isLive(_ game: LiveGame) -> Bool { game.isOn(checkedAt) }
+
+    public func channel(of game: LiveGame) -> LiveChannel? {
+        channels.first { $0.id == game.channelId }
+    }
+
+    /// The guide changes slowly. Without an answer the last games stay.
+    private func refreshGames(_ client: APIClient) async {
+        guard !unavailable, gamesAt.map({ checkedAt.timeIntervalSince($0) > 600 }) ?? true else { return }
+        gamesAt = checkedAt
+        if let games = try? await client.familyLiveGames() { allGames = games }
     }
 
     /// Reads the list every few seconds until the task is cancelled, so it
@@ -168,27 +210,27 @@ public final class FamilyWatchModel {
     /// "1 h 25 min": how long the other person has been watching.
     public var busyFor: String? {
         guard busy?.reason == .watching, let since = busy?.since else { return nil }
-        let minutes = max(1, Int(now().timeIntervalSince(since) / 60))
+        let minutes = max(1, Int(checkedAt.timeIntervalSince(since) / 60))
         let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
         return hours == 0 ? "\(rest) min" : rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
     }
 
     /// When they no longer have it to themselves, while that is still to come.
     public var opensAt: Date? {
-        busy?.opens.flatMap { $0 > now() ? $0 : nil }
+        busy?.opens.flatMap { $0 > checkedAt ? $0 : nil }
     }
 
     /// They've had it for long: this person may ask for it.
     public var canAsk: Bool {
         guard turn == nil, let opens = busy?.opens else { return false }
-        return opens <= now()
+        return opens <= checkedAt
     }
 
     /// Why asking isn't possible, or how the asking stands.
     public var turnMessage: String? {
         if let turn {
             let time = turn.at.formatted(date: .omitted, time: .shortened)
-            return turn.at > now()
+            return turn.at > checkedAt
                 ? "Live TV is yours at \(time), or sooner if they stop."
                 : "It's your turn. Pick a channel."
         }
@@ -210,6 +252,7 @@ public final class FamilyWatchModel {
             let asked = try await client.familyAskForLiveTV(channelId: channel.id)
             refreshRun += 1  // a list asked for before this doesn't know it yet
             turn = asked
+            checkedAt = now()
             context.noteSuccess()
             outcome = WriteOutcome(message: "You asked for Live TV", succeeded: true)
             return true
