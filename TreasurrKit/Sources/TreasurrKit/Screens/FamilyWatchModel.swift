@@ -96,9 +96,11 @@ public final class FamilyWatchModel {
                 unavailable = true
                 channels = []
                 busy = nil
+                warning = nil
             } else if let apiError = context.report(error) {
                 self.error = apiError
                 busy = nil  // not known any more; a start finds out
+                warning = nil
             } else {
                 return
             }

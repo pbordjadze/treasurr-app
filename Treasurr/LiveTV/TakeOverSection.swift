@@ -5,16 +5,17 @@ import TreasurrKit
 /// minute's warning. Also everyone's reservations, to remove one if need be.
 struct TakeOverSection: View {
     let model: LiveHoldsModel
+    let people: FamilyPeopleModel
     let canEdit: Bool
 
     @Environment(AppModel.self) private var app
-    @State private var people = FamilyPeopleModel()
     @State private var asking = false
     /// Which account is Paul's own: the one Live TV is kept for.
     @AppStorage("takeOverPerson") private var personId = ""
 
-    init(model: LiveHoldsModel, canEdit: Bool) {
+    init(model: LiveHoldsModel, people: FamilyPeopleModel, canEdit: Bool) {
         self.model = model
+        self.people = people
         self.canEdit = canEdit
     }
 
@@ -72,11 +73,7 @@ struct TakeOverSection: View {
         } header: {
             Text("The connection")
         } footer: {
-            Text("After a takeover Live TV stays yours while you watch, and is free again 15 minutes after you stop.")
-        }
-        .task {
-            people.restore()
-            await people.refresh(app)
+            Text("After a takeover Live TV stays yours while you watch, for 5 hours at most, and is free again 15 minutes after you stop.")
         }
     }
 

@@ -5,7 +5,9 @@ import Observation
 @MainActor
 @Observable
 public final class ReservationsModel {
-    public private(set) var reservations: [LiveReservation] = []
+    private var all: [LiveReservation] = []
+    /// Those that aren't over, soonest first.
+    public var reservations: [LiveReservation] { all.filter { $0.end > now() } }
     /// The programmes of `guideFor`, by day, soonest first.
     public private(set) var days: [Day] = []
     public private(set) var guideFor: LiveChannel?
@@ -27,10 +29,18 @@ public final class ReservationsModel {
         self.now = now
     }
 
+    /// Others reserve too, and one nobody uses ends early.
+    public func poll(_ context: any GatewayContext) async {
+        while !Task.isCancelled {
+            await refresh(context)
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
     public func refresh(_ context: any GatewayContext) async {
         guard let client = context.client else { return }
         // Quiet: the tab has its own word about a server that doesn't answer.
-        if let list = try? await client.familyReservations() { reservations = list }
+        if let list = try? await client.familyReservations() { all = list }
     }
 
     public func guide(_ channel: LiveChannel, _ context: any GatewayContext) async {
@@ -53,6 +63,20 @@ public final class ReservationsModel {
         }
     }
 
+    /// The server tells whoever is watching this long before it moves them off.
+    static let notice: TimeInterval = 5 * 60
+    static let longest: TimeInterval = 5 * 3600
+
+    /// Why a programme can't be reserved; nil when it can.
+    public func refusal(_ programme: LiveProgramme) -> String? {
+        if let taken = taken(programme) {
+            return taken.mine ? "You have this time already" : "Someone has this time already"
+        }
+        if programme.end <= now().addingTimeInterval(Self.notice) { return "Almost over" }
+        if programme.end.timeIntervalSince(programme.start) > Self.longest { return "Too long to reserve" }
+        return nil
+    }
+
     /// Somebody has (part of) that time already.
     public func taken(_ programme: LiveProgramme) -> LiveReservation? {
         reservations.first { $0.start < programme.end && programme.start < $0.end }
@@ -65,8 +89,11 @@ public final class ReservationsModel {
         do {
             let new = try await client.familyReserve(channelId: channel.id, programme)
             context.noteSuccess()
-            reservations = (reservations + [new]).sorted { $0.start < $1.start }
-            outcome = WriteOutcome(message: "Live TV is yours for \(programme.title)", succeeded: true)
+            all = (all + [new]).sorted { $0.start < $1.start }
+            let soon = programme.start < now().addingTimeInterval(Self.notice)
+            outcome = WriteOutcome(
+                message: soon ? "Live TV is yours in 5 minutes" : "Live TV is yours for \(programme.title)",
+                succeeded: true)
             return true
         } catch {
             guard let apiError = APIError.from(error) else { return false }
@@ -91,7 +118,7 @@ public final class ReservationsModel {
                 return
             }
         }
-        reservations.removeAll { $0.id == reservation.id }
+        all.removeAll { $0.id == reservation.id }
     }
 
     static func message(_ error: APIError) -> String {
@@ -113,6 +140,14 @@ public final class LiveHoldsModel {
 
     public var takeOver: LiveHold? { holds.first(where: \.isTakeOver) }
     public var reservations: [LiveHold] { holds.filter { !$0.isTakeOver } }
+
+    /// Keeps "from 5:31" and a takeover that ran out up to date.
+    public func poll(_ context: any GatewayContext) async {
+        while !Task.isCancelled {
+            await refresh(context)
+            try? await Task.sleep(for: .seconds(unavailable ? 300 : 20))
+        }
+    }
 
     public func refresh(_ context: any GatewayContext) async {
         guard let client = context.client else { return }
@@ -136,7 +171,11 @@ public final class LiveHoldsModel {
             hold.isTakeOver ? "Give Live TV back" : "Remove a reservation",
             done: hold.isTakeOver ? "Live TV is free again" : "Reservation removed"
         ) {
-            try await $0.removeLiveHold(id: hold.id)
+            do {
+                try await $0.removeLiveHold(id: hold.id)
+            } catch APIError.server(404, _, _) {
+                // It ended by itself: that's what was wanted.
+            }
         } ?? outcome
         await refresh(context)
     }

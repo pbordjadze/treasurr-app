@@ -46,7 +46,7 @@ struct ReservationsSection: View {
             }
             .buttonStyle(.bigQuiet)
             .disabled(channels.isEmpty)
-            Text("Only one channel can play at a time. Reserve it for a game or a show, so nobody else is on another channel then.")
+            Text("Only one channel can play at a time. Reserve it for a game or a show, so nobody else is on another channel then. Start watching within 15 minutes, or it opens up for everyone.")
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.7))
         }
@@ -135,9 +135,6 @@ private struct ReserveProgrammeView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if let problem {
-                    NoticeBanner(text: problem, symbol: "exclamationmark.circle")
-                }
                 if let error = model.error {
                     NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
                 }
@@ -167,6 +164,11 @@ private struct ReserveProgrammeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .familyBar()
         .task { await model.guide(channel, app) }
+        .alert("That didn't work", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {
+            Button("OK") {}
+        } message: {
+            Text(problem ?? "")
+        }
         .confirmationDialog(
             "Reserve Live TV for \(picked?.title ?? "this")?",
             isPresented: Binding { picked != nil } set: { if !$0 { picked = nil } },
@@ -174,7 +176,6 @@ private struct ReserveProgrammeView: View {
         ) { programme in
             Button("Reserve") {
                 Task {
-                    problem = nil
                     if await model.reserve(programme, app) {
                         onDone()
                     } else {
@@ -183,12 +184,12 @@ private struct ReserveProgrammeView: View {
                 }
             }
         } message: { _ in
-            Text("Others can still watch this channel then, but no other one.")
+            Text("Others can still watch this channel then, but no other one. Start watching within 15 minutes, or it opens up for everyone. If Paul's server is recording, the recording goes first.")
         }
     }
 
     private func row(_ programme: LiveProgramme) -> some View {
-        let taken = model.taken(programme)
+        let refusal = model.refusal(programme)
         return Button {
             picked = programme
         } label: {
@@ -200,8 +201,8 @@ private struct ReserveProgrammeView: View {
                     Text(programme.title)
                         .font(.headline)
                         .multilineTextAlignment(.leading)
-                    if let taken {
-                        Text(taken.mine ? "You have this time already" : "Someone has this time already")
+                    if let refusal {
+                        Text(refusal)
                             .font(.callout)
                             .foregroundStyle(Theme.gold)
                     }
@@ -211,7 +212,7 @@ private struct ReserveProgrammeView: View {
             .familyCard(padding: 14)
         }
         .buttonStyle(.plain)
-        .disabled(taken != nil || model.working)
-        .opacity(taken == nil ? 1 : 0.55)
+        .disabled(refusal != nil || model.working)
+        .opacity(refusal == nil ? 1 : 0.55)
     }
 }

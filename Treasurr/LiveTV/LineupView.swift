@@ -14,6 +14,7 @@ struct LineupView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var holds = LiveHoldsModel()
+    @State private var people = FamilyPeopleModel()
     @State private var adding = false
     @State private var preview: ChannelPreviewTarget?
     @State private var removing: LineupRule?
@@ -61,7 +62,7 @@ struct LineupView: View {
                     }
                 }
                 if !holds.unavailable {
-                    TakeOverSection(model: holds, canEdit: canEdit)
+                    TakeOverSection(model: holds, people: people, canEdit: canEdit)
                 }
                 LineupApplySection(model: model, canEdit: canEdit)
                 if !model.broken.isEmpty {
@@ -149,7 +150,12 @@ struct LineupView: View {
                 model.restore()
                 guard scenePhase == .active else { return }
                 await model.refresh(app)
-                await holds.refresh(app)
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                people.restore()
+                await people.refresh(app)
+                await holds.poll(app)
             }
             .task(id: scenePhase) {
                 // Where each Replay channel is, every few seconds while this shows.

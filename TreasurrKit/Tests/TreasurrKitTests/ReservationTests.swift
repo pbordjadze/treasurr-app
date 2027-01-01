@@ -20,7 +20,7 @@ struct ReservationTests {
     private func model() -> ReservationsModel {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        return ReservationsModel(calendar: calendar) { Date(timeIntervalSince1970: 1_780_000_000) }
+        return ReservationsModel(calendar: calendar) { Date(timeIntervalSince1970: 1_796_000_000) }
     }
 
     @Test func picksAndReserves() async throws {
@@ -46,6 +46,17 @@ struct ReservationTests {
         #expect(sent.contains(#""start":"2026-12-06T15:00:00Z""#))
         await model.cancel(model.reservations[1], context)
         #expect(model.reservations.map(\.id) == ["r1"])
+    }
+
+    @Test func whatCantBeReserved() {
+        let now = Date(timeIntervalSince1970: 1_796_000_000)
+        let model = model()
+        func show(_ from: Double, _ to: Double) -> LiveProgramme {
+            LiveProgramme(title: "x", start: now.addingTimeInterval(from * 60), end: now.addingTimeInterval(to * 60))
+        }
+        #expect(model.refusal(show(-30, 4)) == "Almost over")
+        #expect(model.refusal(show(10, 400)) == "Too long to reserve")
+        #expect(model.refusal(show(-30, 60)) == nil)
     }
 
     @Test func someoneWasFaster() async {

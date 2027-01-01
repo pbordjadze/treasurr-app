@@ -103,8 +103,11 @@ struct LiveTVTab: View {
         .task(id: scenePhase) {
             // Who's watching, so a channel opens up when they stop.
             guard scenePhase == .active else { return }
-            await reservations.refresh(app)
             await watch.poll(app)
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await reservations.poll(app)
         }
         .outcomeToast(reservations.outcome)
         .sheet(isPresented: $reserving) {
