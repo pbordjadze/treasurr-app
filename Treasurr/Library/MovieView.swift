@@ -106,9 +106,15 @@ private struct MovieSections: View {
     var body: some View {
         TitleStateCard(state: movie.fileState, ratings: movie.ratings)
         VStack(spacing: 10) {
-            Button("Search now") { Task { await model.search(app) } }
-                .buttonStyle(.main)
-                .disabled(model.working)
+            if movie.hasFile == true {
+                Button("Look for a better copy") { Task { await model.search(app) } }
+                    .buttonStyle(.quiet)
+                    .disabled(model.working)
+            } else {
+                Button("Search now") { Task { await model.search(app) } }
+                    .buttonStyle(.main)
+                    .disabled(model.working)
+            }
             NavigationLink("Pick a release") {
                 ReleasesView(.movie(movie.id), title: movie.title)
             }

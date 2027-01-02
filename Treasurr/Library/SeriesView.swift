@@ -347,9 +347,15 @@ struct ArrEpisodeView: View {
                     }
                 }
                 VStack(spacing: 10) {
-                    Button("Search now") { Task { await model.searchEpisode(episode, app) } }
-                        .buttonStyle(.main)
-                        .disabled(model.working.contains("search-\(id)"))
+                    if episode.hasFile == true {
+                        Button("Look for a better copy") { Task { await model.searchEpisode(episode, app) } }
+                            .buttonStyle(.quiet)
+                            .disabled(model.working.contains("search-\(id)"))
+                    } else {
+                        Button("Search now") { Task { await model.searchEpisode(episode, app) } }
+                            .buttonStyle(.main)
+                            .disabled(model.working.contains("search-\(id)"))
+                    }
                     NavigationLink("Pick a release") {
                         ReleasesView(
                             .episode(id), title: [model.series?.title, episode.code].compactMap { $0 }.joined(separator: " "))

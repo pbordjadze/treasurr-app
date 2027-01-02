@@ -12,10 +12,12 @@ struct ServicesCard: View {
     private var title: String {
         // No monitors reported yet: neither good nor bad news.
         if dashboard.servicesTotal == 0 { return "No word yet" }
-        switch down.count {
+        // The count can know of one the list doesn't name.
+        let count = max(down.count, dashboard.servicesTotal - dashboard.servicesUp)
+        switch count {
         case 0: return "All is well"
-        case 1: return "\(down[0].name) is down"
-        default: return "\(down.count) services are down"
+        case 1: return "\(down.first?.name ?? "One service") is down"
+        default: return "\(count) services are down"
         }
     }
 

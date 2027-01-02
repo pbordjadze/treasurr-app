@@ -17,6 +17,7 @@ struct PaulsTVApp: App {
         WindowGroup {
             FamilyRoot()
                 .environment(model)
+                .preferredColorScheme(Screenshots.look)
                 .onAppear {
                     PhoneNotifications.shared.onOpen = { [model] note in
                         model.open(note)

@@ -17,7 +17,11 @@ concurrency:
 
 jobs:
   screenshots:
-    name: Screenshots
+    name: ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Treasurr, PaulsTV]
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'screenshots'
     runs-on: xcode-27
     timeout-minutes: 30
@@ -26,11 +30,11 @@ jobs:
       - run: ci/xcode.sh
       - run: brew install xcodegen && xcodegen generate
       - name: Take them
-        run: ci/screenshots.sh
-        timeout-minutes: 22
+        run: ci/screenshots.sh ${{ matrix.app }}
+        timeout-minutes: 24
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.app }}
           path: screenshots
           retention-days: 7

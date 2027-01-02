@@ -1,41 +1,65 @@
 #!/usr/bin/env bash
-# Builds both apps for the simulator, then opens each screen on pretend data and saves pictures
-# in screenshots/. Everything is built before the simulator boots: together they starve each other.
+# Builds one app for the simulator, then opens its screens on pretend data and saves pictures in
+# screenshots/. Use: ci/screenshots.sh Treasurr|PaulsTV
+# The app is built before the simulator boots: together they starve each other.
 set -euo pipefail
+app=$1
+case $app in
+  Treasurr)
+    id=com.pbordjadze.treasurr plist=Treasurr/Info.plist
+    light="home library movie requests downloads livetv lock" dark="home movie livetv" ;;
+  PaulsTV)
+    id=com.pbordjadze.paulstv plist=Family/Info.plist
+    light="home title livetv find" dark="home title livetv" ;;
+esac
+step() { echo "$(date +%T) $*"; }
+limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }  # macOS has no `timeout`
 export SIMCTL_CHILD_SCREENSHOT_SERVER=http://127.0.0.1:8099
 mkdir -p screenshots
 # Plain HTTP to this same machine; only in this throwaway copy of the project.
-for plist in Treasurr/Info.plist Family/Info.plist; do
-  /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' "$plist"
-done
-for app in Treasurr PaulsTV; do
-  xcodebuild build -project Treasurr.xcodeproj -scheme "$app" -configuration Debug \
-    -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim -quiet \
-    CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64
-done
-python3 ci/pretend-server.py > server.log 2>&1 &
+/usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' \
+  -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' "$plist"
+step "build $app"
+xcodebuild build -project Treasurr.xcodeproj -scheme "$app" -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim -quiet \
+  CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO
+python3 ci/pretend-server.py > screenshots/server.log 2>&1 &
 trap 'kill %1' EXIT
-phone=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-phones = [d for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"].startswith("iPhone")]
-print(next((d for d in phones if d["name"].endswith("Pro")), phones[-1])["udid"])')
-xcrun simctl boot "$phone"
-xcrun simctl bootstatus "$phone" -b > /dev/null
-xcrun simctl status_bar "$phone" override --time 9:41 --batteryLevel 100 --batteryState charged || true
-shoot() {  # app, bundle id, look, screens...
-  local app=$1 id=$2 look=$3; shift 3
-  xcrun simctl ui "$phone" appearance "$look"
+
+# A new phone on the newest iOS: the runner image's own ones can hang.
+read -r type runtime < <(xcrun simctl list runtimes -j | python3 -c '
+import json, re, sys
+ios = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
+r = max(ios, key=lambda r: [int(n) for n in r["version"].split(".")])
+pros = [t for t in r["supportedDeviceTypes"] if re.fullmatch(r"iPhone \d+ Pro", t["name"])]
+print(max(pros, key=lambda t: int(t["name"].split()[1]))["identifier"], r["identifier"])')
+step "boot $type $runtime"
+phone=$(xcrun simctl create Pictures "$type" "$runtime")
+limit 480 xcrun simctl bootstatus "$phone" -b > /dev/null
+step booted
+limit 60 xcrun simctl status_bar "$phone" override --time 9:41 --batteryLevel 100 --batteryState charged || true
+limit 180 xcrun simctl install "$phone" "build-sim/Build/Products/Debug-iphonesimulator/$app.app"
+step installed
+limit 120 xcrun simctl launch "$phone" "$id" > /dev/null || true
+sleep 20  # the first launch is slow
+
+missing=0
+shoot() {  # look, screens...
+  local look=$1 screen file tries; shift
   for screen in "$@"; do
-    SIMCTL_CHILD_SCREENSHOT_SCREEN=$screen xcrun simctl launch --terminate-running-process "$phone" "$id" > /dev/null
-    sleep 7
-    xcrun simctl io "$phone" screenshot "screenshots/$app-$screen-$look.png" 2> /dev/null
+    file=screenshots/$app-$screen-$look.png
+    SIMCTL_CHILD_SCREENSHOT_SCREEN=$screen SIMCTL_CHILD_SCREENSHOT_LOOK=$look \
+      limit 90 xcrun simctl launch --terminate-running-process "$phone" "$id" > /dev/null || true
+    for tries in 1 2 3 4 5; do
+      sleep 6
+      limit 60 xcrun simctl io "$phone" screenshot "$file" 2> /dev/null || true
+      # An empty page is a small file: give it longer.
+      [[ -f $file && $(stat -f %z "$file") -gt 150000 ]] && break
+    done
+    step "$file, try $tries"
+    [[ -f $file ]] || missing=1
   done
 }
-xcrun simctl install "$phone" build-sim/Build/Products/Debug-iphonesimulator/Treasurr.app
-xcrun simctl install "$phone" build-sim/Build/Products/Debug-iphonesimulator/PaulsTV.app
-xcrun simctl launch "$phone" com.pbordjadze.treasurr > /dev/null; sleep 15  # the first launch is slow
-shoot Treasurr com.pbordjadze.treasurr light home library movie requests downloads livetv lock
-shoot PaulsTV com.pbordjadze.paulstv light home title livetv find
-shoot Treasurr com.pbordjadze.treasurr dark home movie livetv
-shoot PaulsTV com.pbordjadze.paulstv dark home title livetv
-cat server.log
+shoot light $light
+shoot dark $dark
+exit $missing

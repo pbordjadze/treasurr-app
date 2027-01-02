@@ -22,7 +22,7 @@ struct TreasurrApp: App {
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     AppRouter.shared.open(activity)
                 }
-                .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
+                .preferredColorScheme(Screenshots.look ?? Appearance(rawValue: appearance)?.scheme)
         }
     }
 }
