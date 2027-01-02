@@ -3,7 +3,7 @@ name: TestFlight
 # Signs Treasurr, Paul's TV or both, and uploads them to TestFlight. It only runs when asked:
 # Actions > TestFlight > Run workflow, on main. Without "Upload" it stops after Apple has checked
 # the signed app. The owner gets each build a few minutes after Apple processes it, without
-# review. Giving a build to anyone else is done in App Store Connect.
+# review. Giving builds to anyone else is testers.yml.
 #
 # Signing is Apple's cloud signing with an App Store Connect API key (Admin role), so there is no
 # certificate or profile to keep. The archive is built unsigned and signed on export. An app's

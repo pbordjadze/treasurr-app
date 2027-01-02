@@ -5,10 +5,14 @@
     app_store_connect.py capabilities <bundle id> <file> turn on what an entitlements file needs
     app_store_connect.py owner <bundle id>               make sure the owner gets every build, or
                                                          stop, saying why, if the app has no record
+    app_store_connect.py testers <bundle id>             give every build to the people the owner
+                                                         invited to this app alone
 
 All of them can run again safely. `owner` keeps one internal group, "Owner", holding only the account
 holder: internal testers get each build once Apple has processed it, without Beta App Review.
-Nobody else is ever added here. No name or address is printed, because the logs are public.
+`testers` keeps a second one, "Testers", for people the owner added under Users and Access with the
+Marketing role and access to this one app. It invites nobody to the account and takes nobody out.
+No name or address is printed, because the logs are public.
 
 Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and the `cryptography` package (ES256 tokens).
 """
@@ -26,6 +30,7 @@ import urllib.request
 
 API = "https://api.appstoreconnect.apple.com/v1"
 GROUP = "Owner"
+TESTERS = "Testers"
 # The capability Apple wants on the bundle id for each entitlement the apps use.
 CAPABILITIES = {
     "aps-environment": "PUSH_NOTIFICATIONS",
@@ -125,18 +130,31 @@ def find_app(client, identifier):
                    "App Store Connect > Apps > + > New App, and choose this bundle ID")
 
 
-def ensure_owner(client, app):
+def ensure_group(client, app, name):
+    """The app's internal group with this name, which gets every build, and who is in it."""
     groups = client.call("GET", f"/apps/{app}/betaGroups", query={"limit": 200})["data"]
     group = next((g for g in groups
-                  if g["attributes"]["name"] == GROUP and g["attributes"]["isInternalGroup"]), None)
+                  if g["attributes"]["name"] == name and g["attributes"]["isInternalGroup"]), None)
     if group is None:
         group = client.call("POST", "/betaGroups", {"data": {
             "type": "betaGroups",
-            "attributes": {"name": GROUP, "isInternalGroup": True, "hasAccessToAllBuilds": True},
+            "attributes": {"name": name, "isInternalGroup": True, "hasAccessToAllBuilds": True},
             "relationships": {"app": {"data": {"type": "apps", "id": app}}}}})["data"]
-        print(f"Made the internal group {GROUP}, which gets every build.")
+        print(f"Made the internal group {name}, which gets every build.")
     testers = client.call("GET", f"/betaGroups/{group['id']}/betaTesters", query={"limit": 200})["data"]
-    present = {(t["attributes"].get("email") or "").lower() for t in testers}
+    return group["id"], {(t["attributes"].get("email") or "").lower() for t in testers}
+
+
+def add_tester(client, group, user):
+    client.call("POST", "/betaTesters", {"data": {
+        "type": "betaTesters",
+        "attributes": {"email": user["username"], "firstName": user.get("firstName") or "",
+                       "lastName": user.get("lastName") or ""},
+        "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group}]}}}})
+
+
+def ensure_owner(client, app):
+    group, present = ensure_group(client, app, GROUP)
     owners = [u["attributes"] for u in client.call("GET", "/users", query={"limit": 200})["data"]
               if "ACCOUNT_HOLDER" in u["attributes"]["roles"]]
     if not owners:
@@ -144,12 +162,32 @@ def ensure_owner(client, app):
     for owner in owners:
         if owner["username"].lower() in present:
             continue
-        client.call("POST", "/betaTesters", {"data": {
-            "type": "betaTesters",
-            "attributes": {"email": owner["username"], "firstName": owner.get("firstName") or "",
-                           "lastName": owner.get("lastName") or ""},
-            "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}}})
+        add_tester(client, group, owner)
         print(f"Added the account holder to {GROUP}.")
+
+
+def only_tests(client, app, kind, person):
+    """Whether this user, or open invitation, has the Marketing role and this one app, nothing more."""
+    if person["attributes"]["roles"] != ["MARKETING"] or person["attributes"].get("allAppsVisible"):
+        return False
+    apps = client.call("GET", f"/{kind}/{person['id']}/visibleApps", query={"limit": 200})["data"]
+    return [a["id"] for a in apps] == [app]
+
+
+def ensure_testers(client, app):
+    users = client.call("GET", "/users", query={"limit": 200})["data"]
+    people = [u["attributes"] for u in users if only_tests(client, app, "users", u)]
+    invitations = client.call("GET", "/userInvitations", query={"limit": 200})["data"]
+    waiting = sum(only_tests(client, app, "userInvitations", i) for i in invitations)
+    added = 0
+    if people:
+        group, present = ensure_group(client, app, TESTERS)
+        for person in people:
+            if person["username"].lower() not in present:
+                add_tester(client, group, person)
+                added += 1
+    print(f"{TESTERS}: {len(people)} in the group, {added} of them new. "
+          f"{waiting} still have to accept the account invitation.")
 
 
 def main(arguments):
@@ -163,6 +201,8 @@ def main(arguments):
         case ["owner", identifier]:
             ensure_owner(client, find_app(client, identifier))
             print(f"The owner gets every build of {identifier}.")
+        case ["testers", identifier]:
+            ensure_testers(client, find_app(client, identifier))
         case _:
             sys.exit(__doc__)
 
