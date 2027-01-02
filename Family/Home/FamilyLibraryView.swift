@@ -74,7 +74,7 @@ struct FamilyTabs: View {
 }
 
 /// Where the Library's stack can go.
-private enum LibraryRoute: Hashable {
+private enum FamilyLibraryRoute: Hashable {
     case title(FamilyTitle)
     case requests
 }
@@ -88,7 +88,7 @@ struct FamilyLibraryView: View {
     let suggest: FamilySuggestModel
 
     @Environment(FamilyAppModel.self) private var app
-    @State private var path: [LibraryRoute] = []
+    @State private var path: [FamilyLibraryRoute] = []
     @State private var filter = FamilyLibraryFilter()
     @State private var search = FamilySearchModel()
     @State private var settings = false
@@ -140,7 +140,7 @@ struct FamilyLibraryView: View {
                 await titles
                 await shared
             }
-            .navigationDestination(for: LibraryRoute.self) { route in
+            .navigationDestination(for: FamilyLibraryRoute.self) { route in
                 Group {
                     switch route {
                     case .title(let title):
@@ -409,7 +409,7 @@ struct FamilyLibraryView: View {
                         typing = false
                         path.append(.title(title))
                     } label: {
-                        LibraryPoster(title: title, status: home.status(of: title))
+                        FamilyLibraryPoster(title: title, status: home.status(of: title))
                     }
                     .buttonStyle(.plain)
                 }
@@ -429,7 +429,7 @@ struct FamilyLibraryView: View {
 }
 
 /// A poster, and the one word that says what it can do for you.
-private struct LibraryPoster: View {
+private struct FamilyLibraryPoster: View {
     let title: FamilyTitle
     let status: FamilyStatus
 
