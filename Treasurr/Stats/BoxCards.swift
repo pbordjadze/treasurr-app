@@ -153,6 +153,9 @@ struct TorrentsCard: View {
                     }
                 }
             }
+            // To the card's edges, in line with the title, like Recently added.
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.horizontal, -16)
             if torrents.uploadPerDay.count >= 2 {
                 Chart(torrents.uploadPerDay) { point in
                     BarMark(x: .value("Day", point.date, unit: .day), y: .value("Uploaded", point.y))
@@ -271,6 +274,8 @@ struct UptimeCard: View {
                         Text(Self.describe(incident))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .layoutPriority(1)
                     }
                 }
             }

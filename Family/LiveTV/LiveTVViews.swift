@@ -79,6 +79,7 @@ struct LiveTVTab: View {
                 .padding(20)
                 .readableWidth(680)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(NavyBackground())
             .navigationTitle("Live TV")
             .refreshable {

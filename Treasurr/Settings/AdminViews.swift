@@ -41,6 +41,7 @@ struct DevicesView: View {
                 Text("Swipe a device to revoke it; it stops working on its next request. This phone unpairs with Unpair in Settings.")
             }
         }
+        .animation(.default, value: model.devices.map(\.id))
         .navigationTitle("Devices")
         .refreshable { await model.load(app) }
         .task { await model.load(app) }
@@ -99,7 +100,7 @@ struct AuditView: View {
                 }
             }
             Section {
-                if model.entries.isEmpty {
+                if model.entries.isEmpty, model.error == nil {
                     if model.loaded {
                         Text("Nothing has been changed through Treasurr yet.")
                             .foregroundStyle(.secondary)

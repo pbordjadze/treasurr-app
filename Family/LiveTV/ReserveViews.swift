@@ -125,6 +125,8 @@ private struct ReserveProgrammeView: View {
     @Environment(FamilyAppModel.self) private var app
     @State private var picked: LiveProgramme?
     @State private var problem: String?
+    /// Every time as wide as "10:30 PM", so the titles line up.
+    @ScaledMetric(relativeTo: .callout) private var timeWidth: CGFloat = 72
 
     init(model: ReservationsModel, channel: LiveChannel, onDone: @escaping () -> Void) {
         self.model = model
@@ -197,6 +199,7 @@ private struct ReserveProgrammeView: View {
                 Text(programme.start.formatted(date: .omitted, time: .shortened))
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.white.opacity(0.75))
+                    .frame(minWidth: timeWidth, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(programme.title)
                         .font(.headline)

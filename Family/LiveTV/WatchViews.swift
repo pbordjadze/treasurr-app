@@ -70,6 +70,20 @@ struct WatchSection: View {
                 TextField("Find a channel", text: $filter, prompt: Text.familyPrompt("Find a channel"))
                     .autocorrectionDisabled()
                     .submitLabel(.done)
+                if !filter.isEmpty {
+                    Button {
+                        filter = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.white.opacity(0.6))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    // A full-size target without making the field taller.
+                    .padding(-10)
+                    .accessibilityLabel("Clear")
+                }
             }
             .familyField()
         }
@@ -416,8 +430,11 @@ struct WatchView: View {
             if wide, model.stream != nil, let warning = model.warningMessage {
                 Text(warning)
                     .font(.headline)
-                    .padding(12)
-                    .background(.black.opacity(0.7), in: Capsule())
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    // Rounded, not a capsule, so two lines keep their corners.
+                    .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, 20)
                     .allowsHitTesting(false)
