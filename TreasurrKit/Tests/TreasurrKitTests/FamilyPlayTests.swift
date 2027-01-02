@@ -229,8 +229,11 @@ struct FamilyPlayTests {
         #expect(stream.offer(at: 30.5)?.label == "Skip intro" && stream.offer(at: 95) == nil && stream.offer(at: 150) == nil)
         #expect(stream.offer(at: 2310) == .next)
         // The last episode: nothing to go to.
-        await model.playNext(context)
+        await model.report(stream, at: 2301, paused: false, context)
+        await model.playNext(seen: true, context)
         #expect(model.stream?.offer(at: 2310) == nil)
+        await settle { !server.stops.isEmpty }
+        #expect(server.stops.first?.contains("at=2400") == true)
     }
 
     @Test func closedInBetween() async {

@@ -120,6 +120,8 @@ public final class FamilyPlayModel {
 
     /// This phone shows AV1 by itself. The app finds out.
     public var av1 = false
+    /// It shows on a TV, and hardly any TV shows AV1.
+    public var onTV = false
 
     /// What the server keeps for this phone, also while another one is fetched.
     private var held: PlayStart?
@@ -167,10 +169,12 @@ public final class FamilyPlayModel {
         await begin(new, at: fromStart || !new.started ? 0 : new.at, context)
     }
 
-    /// The next episode. `byItself`: nobody pressed anything.
-    public func playNext(byItself: Bool = false, _ context: any GatewayContext) async {
+    /// The next episode. `byItself`: nobody pressed anything. `seen`: this one
+    /// was at its credits, so it counts as watched.
+    public func playNext(byItself: Bool = false, seen: Bool = false, _ context: any GatewayContext) async {
         guard let next else { return }
         unattended = byItself ? unattended + 1 : 0
+        if seen, let video { at = video.seconds }
         leave(context)
         // It may have been watched before, so from the top.
         await begin(next, at: 0, context)
@@ -205,7 +209,7 @@ public final class FamilyPlayModel {
         phase = shown
         if shown == .recovering { try? await Task.sleep(for: recoverAfter) }
         guard mine == run else { return }
-        var ask = PlayAsk(itemId: video.itemId, at: at, av1: av1)
+        var ask = PlayAsk(itemId: video.itemId, at: at, av1: av1 && !onTV)
         ask.sound = sound ?? self.sound.first { $0.name == wantedSound }?.id
         ask.subtitles = draw ?? (subtitle?.picture == true ? subtitle?.id : nil)
         do {

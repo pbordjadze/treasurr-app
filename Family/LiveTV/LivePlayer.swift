@@ -98,7 +98,7 @@ struct LivePlayer: UIViewControllerRepresentable {
         /// Once a second: has the channel died, or is it stuck? Returns for how
         /// many seconds it has been waiting.
         private func look(at stream: LiveStart, waited: Int) -> Int {
-            guard active || inPicture, let item = player.currentItem else { return 0 }
+            guard active || inPicture || player.isExternalPlaybackActive, let item = player.currentItem else { return 0 }
             if item.status == .failed {
                 lost(stream, paused: paused)
                 return 0
