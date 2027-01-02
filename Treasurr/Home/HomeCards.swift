@@ -86,17 +86,22 @@ struct ServicesCard: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
-                ServiceDots(services: dashboard.services)
+                if !dashboard.services.isEmpty {
+                    ServiceDots(services: dashboard.services)
+                }
                 ForEach(down) { service in
                     HStack {
                         StatusDot(service: service)
                         Text(service.name)
                             .font(.subheadline)
+                            .lineLimit(1)
                         Spacer()
                         if let since = service.since {
                             Text(since, format: .relative(presentation: .named))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .layoutPriority(1)
                         }
                     }
                 }
@@ -106,12 +111,15 @@ struct ServicesCard: View {
     }
 }
 
-/// One dot per monitor: a glanceable "is everything green?".
+/// One dot per monitor: a glanceable "is everything green?". As many rows as
+/// they need: in one row, enough monitors made the card wider than the screen.
 private struct ServiceDots: View {
     let services: [ServiceStatus]
 
+    private let columns = [GridItem(.adaptive(minimum: 10, maximum: 10), spacing: 5)]
+
     var body: some View {
-        HStack(spacing: 5) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 5) {
             ForEach(services) { service in
                 StatusDot(service: service, size: 10)
             }
@@ -216,6 +224,8 @@ struct StreamsCard: View {
                                 Spacer()
                                 Text("until \(end, format: .dateTime.hour().minute())")
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
                             }
                         }
                         .font(.caption)
@@ -293,6 +303,8 @@ struct QueueCard: View {
                                 Spacer()
                                 Text(status(item))
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -344,9 +356,9 @@ struct DiskCard: View {
                         .font(.system(.headline, design: .rounded).weight(.bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .padding(14)
+                        .padding(20)
                 }
-                .frame(width: 84, height: 84)
+                .frame(width: 96, height: 96)
                 VStack(alignment: .leading, spacing: 6) {
                     StatTile(value: Format.bytes(disk.freeBytes), label: "free")
                     Text("\(Format.bytes(disk.usedBytes)) of \(Format.bytes(disk.limitBytes)) used")
@@ -376,12 +388,16 @@ struct Ring<Label: View>: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .stroke(.quaternary, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: shown)
-                .stroke(tint.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            // A stroke is drawn half outside its circle: keep it in the frame.
+            Group {
+                Circle()
+                    .stroke(.quaternary, lineWidth: lineWidth)
+                Circle()
+                    .trim(from: 0, to: shown)
+                    .stroke(tint.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .padding(lineWidth / 2)
             label
         }
         .onAppear {

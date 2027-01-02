@@ -40,7 +40,7 @@ struct LiveFilterPicker: View {
     private func button(_ filter: LiveFilter, _ name: String, _ symbol: String) -> some View {
         let on = shows == filter
         return Button {
-            shows = filter
+            withAnimation(.smooth(duration: 0.25)) { shows = filter }
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: symbol)
@@ -90,6 +90,8 @@ struct LeagueCard: View {
     @Environment(FamilyAppModel.self) private var app
     @State private var all = false
     @State private var picked: LiveGame?
+    /// Room for "10:30 PM" on one line, growing with the text size.
+    @ScaledMetric(relativeTo: .callout) private var timeWidth: CGFloat = 76
 
     private static let short = 4
 
@@ -114,7 +116,9 @@ struct LeagueCard: View {
                     .overlay(LiveTheme.background)
             }
             if !all, league.games.count > Self.short {
-                Button("Show all \(league.games.count)") { all = true }
+                Button("Show all \(league.games.count)") {
+                    withAnimation(.smooth(duration: 0.25)) { all = true }
+                }
                     .font(.callout.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
@@ -152,7 +156,7 @@ struct LeagueCard: View {
         } label: {
             HStack(spacing: 12) {
                 when(game, live)
-                    .frame(width: 76, alignment: .leading)
+                    .frame(width: timeWidth, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     if let teams = game.teams, teams.count == 2 {
                         Text(teams[0])

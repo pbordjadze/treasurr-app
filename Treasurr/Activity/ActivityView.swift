@@ -97,7 +97,9 @@ struct DownloadsList: View {
                     ErrorRow(error: error)
                 }
             }
-            if model.items.isEmpty {
+            // After a failed load with nothing to show, the error says it all:
+            // "Nothing downloading" might not be true.
+            if model.items.isEmpty, model.error == nil {
                 Section {
                     if model.loaded {
                         ContentUnavailableView(
@@ -111,7 +113,7 @@ struct DownloadsList: View {
                         }
                     }
                 }
-            } else {
+            } else if !model.items.isEmpty {
                 Section {
                     ForEach(model.items) { item in
                         NavigationLink {
@@ -144,6 +146,7 @@ struct DownloadsList: View {
                 }
             }
         }
+        .animation(.default, value: model.items.map(\.id))
         .refreshable { await model.refresh(app) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -275,7 +278,10 @@ struct TorrentsList: View {
                 }
             }
             Section {
-                if model.shown != model.filter {
+                if model.shown != model.filter, model.error != nil {
+                    Text("Pull down to try again.")
+                        .foregroundStyle(.secondary)
+                } else if model.shown != model.filter {
                     HStack {
                         Spacer()
                         ProgressView()
@@ -415,7 +421,7 @@ struct MissingList: View {
                     ErrorRow(error: error)
                 }
             }
-            if model.movies.isEmpty && model.episodes.isEmpty {
+            if model.movies.isEmpty, model.episodes.isEmpty, model.error == nil {
                 Section {
                     if model.loaded {
                         ContentUnavailableView(

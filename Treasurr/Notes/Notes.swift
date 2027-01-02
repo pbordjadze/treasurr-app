@@ -171,7 +171,9 @@ struct NotesListView: View {
             let open = notes.filter { $0.done == nil }
             let done = notes.filter { $0.done != nil }
             Section {
-                if open.isEmpty, loaded {
+                if open.isEmpty, error != nil {
+                    EmptyView()  // the error above says it
+                } else if open.isEmpty, loaded {
                     Text("Nothing noted yet. Tap the lightbulb on any screen when something's worth changing.")
                         .foregroundStyle(.secondary)
                 } else if open.isEmpty {
