@@ -317,10 +317,12 @@ struct LibraryView: View {
                 .tint(.white)
                 .frame(maxWidth: .infinity, minHeight: 80)
                 .task(id: library.next) {
-                    while library.loading {
+                    // Again if a refresh came in between and took its place.
+                    let wanted = library.next
+                    while library.next == wanted, library.error == nil {
+                        if !library.loading { await library.more(app) }
                         do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
                     }
-                    await library.more(app)
                 }
         }
     }
@@ -332,7 +334,7 @@ struct LibraryView: View {
                 if !search.searching, search.resultsFor == search.trimmedQuery {
                     hint(search.results.isEmpty
                          ? "Nothing found for “\(search.resultsFor)”. Check the spelling, or try fewer words."
-                         : "Nothing like that among the \(filter.heading.lowercased()). Tap All to see the rest.")
+                         : "Nothing like that with these choices. Tap All to see the rest.")
                 }
             } else {
                 grid(results) { EmptyView() }

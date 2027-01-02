@@ -471,10 +471,23 @@ struct FamilyTitleTests {
 
         await model.ask(.number(4), FakeContext(fake))
         #expect(await fake.recorder.writes.last?.bodyText.contains(#""seasons":"4""#) == true)
-        // Another one right after, but not everything again.
-        #expect(await model.ask(.all, FakeContext(fake)) == nil)
+        // More of it right after: the rest, or one more; not one that's here.
+        #expect(await model.ask(.number(1), FakeContext(fake)) == nil)
         #expect(await model.ask(.number(5), FakeContext(fake)) != nil)
-        #expect(await fake.recorder.writes.count == 2)
+        #expect(await model.ask(.all, FakeContext(fake)) != nil)
+        #expect(await fake.recorder.writes.count == 3)
+    }
+
+    @Test func tooMuchAtOnceMeansPickingASeason() async {
+        let body = Self.page("partial", """
+            {"number": 1, "episodes": 8, "ready": 0, "status": {"stage": "none"}},
+            {"number": 2, "episodes": 8, "ready": 0, "status": {"stage": "none"}},
+            {"number": 3, "episodes": 8, "ready": 8, "status": {"stage": "ready"}}
+            """)
+        let model = FamilyTitleModel(Self.show)
+        await model.load(FakeContext(FakeGateway { _, _, _ in .body(200, body) }))
+        #expect(model.action(Self.me(seasons: 1)) == .pickSeason && model.action(Self.me(seasons: 2)) == .ask("Request the rest"))
+        #expect(model.canAsk(for: model.seasons[0], Self.me(seasons: 1)))
     }
 
     @Test func followsItUntilItsReady() async throws {
@@ -567,6 +580,9 @@ struct FamilyTitleTests {
         let model = FamilyTitleModel(FamilyTitle(kind: .tv, tmdbId: 1396, title: "Breaking Bad", status: FamilyStatus(stage: .declined)))
         await model.load(FakeContext(Self.gateway()))
         #expect(model.status.stage == .declined && model.action(nil) == .none)
+        // Nor season by season.
+        let season = FamilySeason(number: 1, episodes: 8, ready: 0, status: FamilyStatus(stage: .none))
+        #expect(!model.canAsk(for: season, nil))
     }
 
     @Test func search() async {

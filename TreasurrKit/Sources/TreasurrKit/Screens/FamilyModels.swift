@@ -200,7 +200,7 @@ public final class FamilyHomeModel {
         var list = requests.filter { $0.id != request.id }
         list.append(request)
         requests = Self.sorted(list)
-        picks = picks.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId ? $0.with(request.status) : $0 }
+        picks = picks.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId && !$0.status.isReady ? $0.with(request.status) : $0 }
     }
 
     /// Where a title in a list stands: their own request knows best how far
@@ -364,6 +364,8 @@ public final class FamilyTitleModel {
     public enum Action: Equatable, Sendable {
         /// "Request", or "Request the rest" of a show that's partly here.
         case ask(String)
+        /// Only one season or so at a time: from the list.
+        case pickSeason
         /// Nothing to do: the status says where it's at.
         case none
         /// Their limit is used up; the sentence says so.
@@ -381,6 +383,9 @@ public final class FamilyTitleModel {
            let sentence = me?.limits?.sentence(for: title.kind) {
             return .limit(sentence)
         }
+        // All of it is too much, and the newest season is here: the season
+        // list below has the buttons.
+        if title.kind == .tv, !seasons.isEmpty, !canAskForAll(me), !canAskForNewest { return .pickSeason }
         return .ask(rest ? "Request the rest" : "Request")
     }
 
@@ -398,7 +403,7 @@ public final class FamilyTitleModel {
     }
 
     public func canAsk(for season: FamilySeason, _ me: FamilyMe?) -> Bool {
-        season.canAsk && me?.canRequest ?? true && (me?.limits?.seasons?.left ?? 1) > 0
+        ![.declined, .unavailable].contains(status.stage) && season.canAsk && me?.canRequest ?? true && (me?.limits?.seasons?.left ?? 1) > 0
     }
 
     // MARK: Requested, downloading, ready
@@ -477,8 +482,13 @@ public final class FamilyTitleModel {
     public func ask(_ seasons: FamilySeasons = .all, _ context: any GatewayContext) async -> FamilyRequest? {
         guard let client = context.client, asking == nil else { return nil }
         if asked != nil {
-            // Again only for another season of a show.
-            guard case .number(let n) = seasons, self.seasons.contains(where: { $0.number == n && $0.canAsk }) else { return nil }
+            // Again only for more of a show.
+            let left = switch seasons {
+            case .all: self.seasons.contains(where: \.canAsk)
+            case .latest: !self.seasons.isEmpty && canAskForNewest
+            case .number(let n): self.seasons.contains { $0.number == n && $0.canAsk }
+            }
+            guard left else { return nil }
         }
         asking = seasons
         problem = nil
@@ -564,7 +574,7 @@ public final class FamilySearchModel {
     }
 
     public func asked(_ request: FamilyRequest) {
-        results = results.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId ? $0.with(request.status) : $0 }
+        results = results.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId && !$0.status.isReady ? $0.with(request.status) : $0 }
     }
 }
 

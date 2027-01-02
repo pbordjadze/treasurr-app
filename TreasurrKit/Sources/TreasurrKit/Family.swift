@@ -147,7 +147,7 @@ public struct FamilyLimits: Codable, Sendable, Hashable {
             switch left {
             case ..<1:
                 let what = of == 1 ? "1 \(one)" : "\(of) \(one)s"
-                return "You've used your \(what)\(days == 7 ? " for this week" : ""). You can ask for more in a few days."
+                return "You've used your \(what)\(days == 7 ? " for this week" : ""). You can ask for more \(days == 7 ? "in a few days" : "later")."
             case 1: return "You can request 1 more \(one)\(week)."
             default: return "You can request \(left) more \(one)s\(week)."
             }

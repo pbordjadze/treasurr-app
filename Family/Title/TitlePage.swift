@@ -135,6 +135,8 @@ struct TitlePage: View {
                 ForEach(model.steps) { StepRow(step: $0) }
                 Text(current.stage == .waiting
                      ? "Paul gets to say yes first. This page follows along by itself."
+                     : model.detail?.why == .notOut || model.detail?.why == .inCinemas
+                     ? "It arrives by itself once it's out. Your Library says when it's ready."
                      : "Stay here and you'll see it arrive. Or go, and your Library says when it's ready.")
                     .font(.callout)
                     .foregroundStyle(.white.opacity(0.7))
@@ -194,6 +196,8 @@ struct TitlePage: View {
         case .notSetUp:
             NoticeBanner(text: "Paul still needs to finish setting you up before you can ask for things. Let him know!",
                          symbol: "person.badge.clock")
+        case .pickSeason:
+            NoticeBanner(text: "Some seasons are missing. Pick one below.", symbol: "arrow.down.circle")
         case .none:
             EmptyView()
         }
@@ -253,6 +257,9 @@ struct TitlePage: View {
         Task {
             if let request = await model.ask(seasons, app) {
                 onAsked(request)
+            } else if model.problem != nil {
+                // What they may still ask for could be out of date.
+                await home.refresh(app)
             }
         }
     }
