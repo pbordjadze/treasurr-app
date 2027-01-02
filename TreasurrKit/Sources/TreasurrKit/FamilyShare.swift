@@ -70,6 +70,13 @@ public struct FamilyTitleRef: Sendable, Hashable {
     }
 }
 
+extension FamilyTitle {
+    /// Only which one: its page finds out the rest.
+    public init(_ ref: FamilyTitleRef) {
+        self.init(kind: ref.kind, tmdbId: ref.tmdbId, title: "", status: FamilyStatus(stage: .none))
+    }
+}
+
 extension APIClient {
     func familyLeaving() async throws -> (FamilyLeavingList, Data) {
         let data = try await fetch("/v1/family/leaving")

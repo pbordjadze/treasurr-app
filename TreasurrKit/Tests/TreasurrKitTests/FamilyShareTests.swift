@@ -71,7 +71,11 @@ struct FamilyShareTests {
         let refused = FakeContext(Self.gateway(write: .empty(404)))
         await gone.refresh(refused)
         #expect(await !gone.keep(gone.leaving[0], refused))
-        #expect(gone.kept.isEmpty && gone.problem == "That one isn't on the list anymore.")
+        #expect(gone.kept.isEmpty && gone.leaving.isEmpty && gone.problem == nil)
+        let down = FakeContext(Self.gateway(write: .empty(503)))
+        await gone.refresh(down)
+        #expect(await !gone.keep(gone.leaving[0], down))
+        #expect(gone.problem?.id == "movie-7" && gone.leaving.count == 1)
     }
 
     @Test func forgets() async {
@@ -85,6 +89,9 @@ struct FamilyShareTests {
         await model.refresh(failing)
         await model.forget(model.sent[0], failing)
         #expect(model.sent.map(\.id) == ["s2", "s1"])
+        // Somebody's other phone did it already.
+        await model.forget(model.sent[0], FakeContext(Self.gateway(write: .empty(404))))
+        #expect(model.sent.map(\.id) == ["s1"])
     }
 
     @Test func sends() async throws {

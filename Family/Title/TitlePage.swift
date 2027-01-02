@@ -38,7 +38,7 @@ struct TitlePage: View {
             }
             .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
-            .confirmationDialog("How much of \(title.title)?", isPresented: $choosingSeasons, titleVisibility: .visible) {
+            .confirmationDialog("How much of \(model.detail?.title ?? title.title)?", isPresented: $choosingSeasons, titleVisibility: .visible) {
                 howMuch
             } message: {
                 Text(howMuchNote)
@@ -88,17 +88,20 @@ struct TitlePage: View {
     @ViewBuilder private var leaving: some View {
         if let item = share.leaving(title) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 12) {
-                    Image(systemName: "clock")
-                        .font(.title3)
-                        .foregroundStyle(Theme.gold)
-                        .accessibilityHidden(true)
-                    LeavingWords(item: item, share: share)
-                    Spacer(minLength: 0)
-                    KeepButton(item: item, share: share)
+                // The button goes under the words when they don't fit beside it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        LeavingWords(item: item, share: share).fixedSize()
+                        Spacer(minLength: 0)
+                        KeepButton(item: item, share: share)
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        LeavingWords(item: item, share: share)
+                        KeepButton(item: item, share: share)
+                    }
                 }
-                if let problem = share.problem {
-                    Text(problem)
+                if let problem = share.problem, problem.id == item.id {
+                    Text(problem.text)
                         .font(.callout)
                         .foregroundStyle(.white.opacity(0.8))
                 }

@@ -139,6 +139,12 @@ struct LiveTVTab: View {
         }) {
             HelpView(help: help)
         }
+        .onChange(of: app.titlesOpened) {
+            // The title's page is in the Library. What they're watching stays.
+            reserving = false
+            asking = false
+            helping = false
+        }
         .tint(LiveTheme.accent)
         .environment(\.liveLook, true)
     }

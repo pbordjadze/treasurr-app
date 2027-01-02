@@ -135,6 +135,8 @@ struct LibraryView: View {
                     switch route {
                     case .title(let title):
                         TitlePage(title: title, home: home, share: share, onAsked: asked)
+                            // Another title is another page, also in the same place.
+                            .id(title.id)
                     case .requests:
                         AllRequestsView(home: home) { path.append(.title($0.asTitle)) }
                     }
@@ -151,7 +153,7 @@ struct LibraryView: View {
             guard !Task.isCancelled else { return }
             await search.search(app)
         }
-        .task(id: app.titleToOpen) { await openTitle() }
+        .onChange(of: app.titleToOpen, initial: true) { openTitle() }
         .onChange(of: filter) { _, new in
             Task { await library.show(new, app) }
         }
@@ -163,20 +165,13 @@ struct LibraryView: View {
         return home.error ?? (library.titles.isEmpty ? nil : library.error)
     }
 
-    /// A tapped notification is about a title: its page.
-    private func openTitle() async {
-        guard let wanted = app.titleToOpen, let client = app.client else { return }
-        do {
-            let detail = try await client.familyTitle(wanted.kind, wanted.tmdbId)
-            guard !Task.isCancelled else { return }
-            settings = false
-            path = [.title(detail.asTitle)]
-        } catch {
-            // The Library is open, and has it in its rows.
-            guard !Task.isCancelled else { return }
-            _ = app.report(error)
-        }
+    /// A tapped notification is about a title: its page, at once. The page
+    /// finds out the rest by itself, and keeps trying.
+    private func openTitle() {
+        guard let wanted = app.titleToOpen else { return }
         app.titleToOpen = nil
+        settings = false
+        path = [.title(FamilyTitle(wanted))]
     }
 
     private func asked(_ request: FamilyRequest) {

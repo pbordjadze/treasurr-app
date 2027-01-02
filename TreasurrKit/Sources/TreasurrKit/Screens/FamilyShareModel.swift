@@ -15,8 +15,12 @@ public final class FamilyShareModel {
     public private(set) var kept: Set<String> = []
     /// Being kept right now.
     public private(set) var keeping: Set<String> = []
-    /// Why keeping something didn't work, in plain words.
-    public private(set) var problem: String?
+    /// Why keeping one didn't work, in plain words, and which.
+    public struct Problem: Sendable, Equatable {
+        public let id: FamilyLeaving.ID
+        public let text: String
+    }
+    public private(set) var problem: Problem?
 
     private let cache: ResponseCache
     private var restored = false
@@ -94,9 +98,11 @@ public final class FamilyShareModel {
         } catch {
             guard let apiError = context.report(error) else { return false }
             if case .server(404, _, _) = apiError {
-                problem = "That one isn't on the list anymore."
+                // Off the list already: it went, or somebody kept it.
+                changes += 1
+                leaving.removeAll { $0.id == item.id }
             } else {
-                problem = apiError.familyMessage
+                problem = Problem(id: item.id, text: apiError.familyMessage)
             }
             return false
         }
@@ -116,13 +122,19 @@ public final class FamilyShareModel {
         do {
             try await client.familyForgetSent(id: item.id)
         } catch {
-            _ = context.report(error)
-            guard !sent.contains(where: { $0.id == item.id }) else { return }
-            sent.append(item)
-            sent.sort { $0.at > $1.at }
+            let apiError = context.report(error)
+            var gone = false
+            if case .server(404, _, _)? = apiError { gone = true }
+            if !gone {
+                guard !sent.contains(where: { $0.id == item.id }) else { return }
+                sent.append(item)
+                sent.sort { $0.at > $1.at }
+                return
+            }
         }
-        // An answer that came in between still has it.
+        // A look in between may have brought it back.
         changes += 1
+        sent.removeAll { $0.id == item.id }
     }
 }
 

@@ -23,6 +23,8 @@ final class FamilyAppModel {
     var tab = Tab.library
     /// A title a tapped notification is about; the Library opens its page.
     var titleToOpen: FamilyTitleRef?
+    /// Counts those taps: a sheet in the way closes.
+    private(set) var titlesOpened = 0
 
     /// Paul's TV itself, or Treasurr showing Paul what it looks like (its own
     /// Keychain item; Treasurr's cache and poster loader are left alone).
@@ -86,6 +88,7 @@ final class FamilyAppModel {
         case "title":
             tab = .library
             titleToOpen = note.ref.flatMap { FamilyTitleRef($0) }
+            titlesOpened += 1
         default: break
         }
     }

@@ -15,7 +15,7 @@ struct LeavingSection: View {
         VStack(alignment: .leading, spacing: 12) {
             FamilySectionTitle(text: "Leaving soon", symbol: "clock")
             if let problem = share.problem {
-                NoticeBanner(text: problem, symbol: "info.circle")
+                NoticeBanner(text: problem.text, symbol: "info.circle")
             }
             ForEach(share.leaving) { item in
                 LeavingCard(item: item, share: share) { onOpen(item.title) }
@@ -235,6 +235,8 @@ struct SendSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .preferredColorScheme(.dark)
+        .fontDesign(.rounded)
         .sensoryFeedback(.success, trigger: model.done.count)
     }
 
