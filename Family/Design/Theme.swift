@@ -18,6 +18,8 @@ enum Theme {
     static let sky = Color(red: 0.710, green: 0.800, blue: 1.0)
     static let gold = Color(red: 1.0, green: 0.788, blue: 0.341)
     static let mint = Color(red: 0.392, green: 0.890, blue: 0.639)
+    /// Words about a download: lighter than `bright`, to read on navy.
+    static let loading = Color(red: 0.561, green: 0.698, blue: 1.0)
 
     /// Behind the tabs.
     static let bar = Color(red: 0.016, green: 0.039, blue: 0.118)
@@ -206,6 +208,17 @@ extension FamilyStatus {
         case .waiting: Theme.gold
         case .failed: .orange
         case .declined, .none, .unavailable: .white.opacity(0.6)
+        }
+    }
+
+    /// The color of its words on their own (no pill behind them): under a
+    /// poster, white is the one that invites.
+    var wordColor: Color {
+        switch stage {
+        case .none: .white
+        case .downloading: Theme.loading
+        case .approved, .unknown: Theme.gold
+        default: color
         }
     }
 

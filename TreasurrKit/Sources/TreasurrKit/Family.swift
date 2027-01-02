@@ -124,6 +124,50 @@ public struct FamilyMe: Codable, Sendable, Hashable {
     public let liveTV: Bool
     /// False until Seerr has an account for them: they can look, not ask.
     public let canRequest: Bool
+    /// How much they may still ask for, when there's a limit.
+    public let limits: FamilyLimits?
+}
+
+/// "3 movies and 1 season a week", and what's left of it.
+public struct FamilyLimits: Codable, Sendable, Hashable {
+    public struct Limit: Codable, Sendable, Hashable {
+        public let left: Int
+        public let of: Int
+        public let days: Int
+
+        public init(left: Int, of: Int, days: Int) {
+            self.left = left
+            self.of = of
+            self.days = days
+        }
+
+        /// "You can request 2 more movies this week."
+        func sentence(_ one: String) -> String {
+            let week = days == 7 ? " this week" : ""
+            switch left {
+            case ..<1:
+                let what = of == 1 ? "1 \(one)" : "\(of) \(one)s"
+                return "You've used your \(what)\(days == 7 ? " for this week" : ""). You can ask for more \(days == 7 ? "in a few days" : "later")."
+            case 1: return "You can request 1 more \(one)\(week)."
+            default: return "You can request \(left) more \(one)s\(week)."
+            }
+        }
+    }
+
+    public let movies: Limit?
+    public let seasons: Limit?
+
+    public init(movies: Limit?, seasons: Limit?) {
+        self.movies = movies
+        self.seasons = seasons
+    }
+
+    public func limit(for kind: MediaKind) -> Limit? { kind == .movie ? movies : seasons }
+
+    /// Under the Request button. Nil without a limit.
+    public func sentence(for kind: MediaKind) -> String? {
+        limit(for: kind)?.sentence(kind == .movie ? "movie" : "season")
+    }
 }
 
 // MARK: - Titles and requests
@@ -164,13 +208,26 @@ public struct FamilyStatus: Codable, Sendable, Hashable {
         }
     }
 
-    /// A sentence for the title sheet, under the status.
+    /// Under a poster, where there's room for a word: "Watch", "Request", "45%".
+    public var short: String {
+        switch stage {
+        case .ready, .partial: "Watch"
+        case .none: "Request"
+        case .downloading: progress.map { "\(Format.wholePercent($0))%" } ?? "Downloading"
+        case .waiting, .approved, .unknown: "Requested"
+        case .declined: "Not this time"
+        case .failed: "Hit a snag"
+        case .unavailable: "Not available"
+        }
+    }
+
+    /// A sentence for the title's page, under the status.
     public var explanation: String {
         switch stage {
         case .none: "It isn't on Paul's TV yet."
         case .waiting: "You asked for this. Paul will take a look soon."
-        case .approved, .unknown: "It's coming. Your home screen will say when it's ready to watch."
-        case .downloading: "It's downloading now. Your home screen will say when it's ready to watch."
+        case .approved, .unknown: "It's coming. Your Library says when it's ready to watch."
+        case .downloading: "It's downloading now. Your Library says when it's ready to watch."
         case .partial: "Some of it is ready to watch on Paul's TV. Open Jellyfin on your TV."
         case .ready: "Ready to watch on Paul's TV. Open Jellyfin on your TV."
         case .declined: "Paul said no to this one this time."
@@ -215,10 +272,12 @@ public struct FamilyTitle: Codable, Sendable, Hashable, Identifiable {
     public let poster: String?
     public let overview: String?
     public let status: FamilyStatus
+    /// Jellyfin's id for it, when they can watch it.
+    public let itemId: String?
 
     public init(
         kind: MediaKind, tmdbId: Int, title: String, year: String? = nil, poster: String? = nil,
-        overview: String? = nil, status: FamilyStatus
+        overview: String? = nil, status: FamilyStatus, itemId: String? = nil
     ) {
         self.kind = kind
         self.tmdbId = tmdbId
@@ -227,6 +286,7 @@ public struct FamilyTitle: Codable, Sendable, Hashable, Identifiable {
         self.poster = poster
         self.overview = overview
         self.status = status
+        self.itemId = itemId
     }
 
     public var id: String { MediaSummary.key(kind, tmdbId) }
@@ -235,7 +295,34 @@ public struct FamilyTitle: Codable, Sendable, Hashable, Identifiable {
 
     /// The same title with a new status (after asking for it).
     func with(_ status: FamilyStatus) -> FamilyTitle {
-        FamilyTitle(kind: kind, tmdbId: tmdbId, title: title, year: year, poster: poster, overview: overview, status: status)
+        FamilyTitle(kind: kind, tmdbId: tmdbId, title: title, year: year, poster: poster, overview: overview, status: status, itemId: itemId)
+    }
+}
+
+/// One season of a show, and how much of it is here.
+public struct FamilySeason: Decodable, Sendable, Hashable, Identifiable {
+    public let number: Int
+    public let episodes: Int
+    /// How many of its episodes they can watch now.
+    public let ready: Int
+    public let status: FamilyStatus
+
+    public var id: Int { number }
+    public var name: String { "Season \(number)" }
+    /// Not here and not asked for.
+    public var canAsk: Bool { status.stage == .none }
+
+    /// "5 of 8 episodes are ready", "On its way".
+    public var facts: String {
+        let count = episodes == 1 ? "1 episode" : "\(episodes) episodes"
+        switch status.stage {
+        case .ready: return episodes > 1 ? "All \(count) are ready" : "Ready to watch"
+        case .partial:
+            guard episodes > ready else { return "\(ready) ready" }
+            return "\(ready) of \(count) \(ready == 1 ? "is" : "are") ready"
+        case .none: return episodes > 0 ? count : "No episodes yet"
+        default: return status.label
+        }
     }
 }
 
@@ -258,13 +345,50 @@ public struct FamilyTitleDetail: Decodable, Sendable, Hashable {
     /// `2026-12-05`, while it isn't out yet.
     public let releaseDate: String?
     public let requestedByYou: Bool
+    public let itemId: String?
+    @OrEmpty public var seasonList: [FamilySeason]
+    /// Why it isn't here (yet).
+    public let why: Why?
+    /// `2026-12-05`: when it comes out, or can be had at home.
+    public let whyDate: String?
+
+    public enum Why: String, Decodable, Sendable {
+        case notOut = "not_out", inCinemas = "in_cinemas", looking, noCopy = "no_copy", unknown
+
+        public init(from decoder: any Decoder) throws {
+            self = Why(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+        }
+    }
+
+    /// The reason in a sentence or two; nil when there's nothing to explain.
+    public var reason: String? {
+        let day = whyDate.flatMap { Self.day($0) }
+        switch why {
+        case .notOut:
+            let when = day.map { "It comes out \($0)." } ?? ""
+            return ["This isn't out yet.", when, "Once it's been requested, it arrives by itself after that."]
+                .filter { !$0.isEmpty }.joined(separator: " ")
+        case .inCinemas:
+            return "It's only in cinemas for now. " + (day.map { "It should be out at home \($0)." } ?? "There's no date for home yet.")
+        case .looking: return "Looking for a good copy now."
+        case .noCopy: return "No good copy has turned up yet. Paul's TV keeps looking by itself."
+        case .unknown, nil: return nil
+        }
+    }
+
+    /// "December 5", with the year unless it's this one.
+    static func day(_ text: String, now: Date = .now) -> String? {
+        guard let date = GatewayDay.parse(text) else { return nil }
+        let style = Date.FormatStyle.dateTime.month(.wide).day()
+        return date.formatted(Calendar.current.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
+    }
 
     public var posterURL: String? { familyPosterURL(poster, small: false) }
     public var backdropURL: String? { TMDB.backdrop(backdrop) }
 
     /// The title as a list shows it.
     public var asTitle: FamilyTitle {
-        FamilyTitle(kind: kind, tmdbId: tmdbId, title: title, year: year, poster: poster, overview: overview, status: status)
+        FamilyTitle(kind: kind, tmdbId: tmdbId, title: title, year: year, poster: poster, overview: overview, status: status, itemId: itemId)
     }
 
     /// "1995 · Movie · 2 h 50 min", "2016 · Show · 7 seasons".
@@ -281,8 +405,7 @@ public struct FamilyTitleDetail: Decodable, Sendable, Hashable {
 
     /// When it comes out, if it isn't out yet: "Comes out December 5".
     public var comesOut: String? {
-        guard let releaseDate, let date = GatewayDay.parse(releaseDate) else { return nil }
-        return "Comes out " + date.formatted(.dateTime.month(.wide).day())
+        releaseDate.flatMap { Self.day($0) }.map { "Comes out " + $0 }
     }
 }
 
@@ -316,11 +439,78 @@ public struct FamilyHome: Decodable, Sendable {
     @OrEmpty public var new: [FamilyTitle]
 }
 
-public enum FamilySeasons: String, Sendable {
+public enum FamilySeasons: Sendable, Hashable {
     /// Every season not there or asked for yet.
     case all
     /// Just the newest season.
     case latest
+    case number(Int)
+
+    var value: String {
+        switch self {
+        case .all: "all"
+        case .latest: "latest"
+        case .number(let n): String(n)
+        }
+    }
+}
+
+// MARK: - The library
+
+public enum FamilyGenre: String, CaseIterable, Sendable, Identifiable {
+    case comedy, drama, action, thriller, crime, mystery, family, animation, romance, scifi, fantasy, horror, adventure, documentary
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .scifi: "Sci-fi"
+        case .documentary: "Documentaries"
+        default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        }
+    }
+}
+
+/// What the Library shows: everything, or some of it.
+public struct FamilyLibraryFilter: Sendable, Hashable {
+    public var kind: MediaKind?
+    public var genre: FamilyGenre?
+    public var readyOnly: Bool
+
+    public init(kind: MediaKind? = nil, genre: FamilyGenre? = nil, readyOnly: Bool = false) {
+        self.kind = kind
+        self.genre = genre
+        self.readyOnly = readyOnly
+    }
+
+    public var isAll: Bool { self == FamilyLibraryFilter() }
+
+    /// Over the posters: "Everything", "Comedy shows, ready now".
+    public var heading: String {
+        let what = switch kind {
+        case .movie: "movies"
+        case .tv: "shows"
+        case nil: genre == nil ? "" : "movies and shows"
+        }
+        var text = genre.map { $0 == .documentary ? "Documentary" : $0.label } ?? ""
+        if !what.isEmpty { text += text.isEmpty ? what.prefix(1).uppercased() + what.dropFirst() : " " + what }
+        if text.isEmpty { return readyOnly ? "Ready now" : "Everything" }
+        return readyOnly ? text + ", ready now" : text
+    }
+
+    var query: [String: String] {
+        var out: [String: String] = [:]
+        if let kind { out["kind"] = kind.rawValue }
+        if let genre { out["genre"] = genre.rawValue }
+        if readyOnly { out["ready"] = "1" }
+        return out
+    }
+}
+
+public struct FamilyLibraryPage: Decodable, Sendable {
+    @OrEmpty public var titles: [FamilyTitle]
+    /// The next page's number; nil on the last one.
+    public let next: Int?
 }
 
 // MARK: - The Live TV helper
@@ -483,6 +673,13 @@ extension APIClient {
         return (try Self.decode(FamilyHome.self, from: data), data)
     }
 
+    public func familyLibrary(_ filter: FamilyLibraryFilter, page: Int = 1) async throws -> (FamilyLibraryPage, Data) {
+        var query = filter.query
+        if page > 1 { query["page"] = String(page) }
+        let data = try await fetch("/v1/family/library", query: query)
+        return (try Self.decode(FamilyLibraryPage.self, from: data), data)
+    }
+
     public func familySearch(_ query: String) async throws -> [FamilyTitle] {
         let list: FamilyResults = try await get("/v1/family/search", query: ["q": query])
         return list.results
@@ -503,7 +700,7 @@ extension APIClient {
             let tmdbId: Int
             let seasons: String?
         }
-        let body = try JSONEncoder().encode(Body(kind: kind.rawValue, tmdbId: tmdbId, seasons: kind == .tv ? seasons.rawValue : nil))
+        let body = try JSONEncoder().encode(Body(kind: kind.rawValue, tmdbId: tmdbId, seasons: kind == .tv ? seasons.value : nil))
         return try Self.decode(FamilyRequest.self, from: try await fetch("/v1/family/requests", method: "POST", body: body))
     }
 
@@ -618,6 +815,8 @@ extension APIError {
                 // Watch while recording: a skip with none of their TVs on the
                 // recording's Replay channel. The screen names the channel.
                 return "Your TV isn't on the Replay channel right now."
+            case "limit":
+                return own ?? "That's all you can ask for right now. Try again in a few days."
             case "not_allowed":
                 return "That didn't go through. You may have asked for a lot lately; check with Paul."
             default:

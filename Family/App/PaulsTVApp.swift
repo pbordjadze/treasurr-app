@@ -17,8 +17,8 @@ struct PaulsTVApp: App {
             FamilyRoot()
                 .environment(model)
                 .onAppear {
-                    PhoneNotifications.shared.onOpen = { [model] kind in
-                        if kind == "livetv" { model.tab = .liveTV }
+                    PhoneNotifications.shared.onOpen = { [model] note in
+                        model.open(note)
                     }
                 }
                 .task(id: model.account?.token) {
@@ -64,8 +64,10 @@ final class PaulsTVDelegate: ScreenTurning, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        if let kind = response.notification.request.content.userInfo["kind"] as? String {
-            Task { @MainActor in PhoneNotifications.shared.open(kind) }
+        let info = response.notification.request.content.userInfo
+        if let kind = info["kind"] as? String {
+            let note = PhoneNotifications.Note(kind: kind, ref: info["ref"] as? String)
+            Task { @MainActor in PhoneNotifications.shared.open(note) }
         }
         completionHandler()
     }

@@ -16,11 +16,15 @@ final class FamilyAppModel {
     var alreadySignedIn = false
 
     enum Tab: Hashable {
-        case home, liveTV
+        case library, liveTV
     }
 
     /// The tab that shows. A notification can open one.
-    var tab = Tab.home
+    var tab = Tab.library
+    /// A title a tapped notification is about; the Library opens its page.
+    var titleToOpen: FamilyTitleRef?
+    /// Counts those taps: a sheet in the way closes.
+    private(set) var titlesOpened = 0
 
     /// Paul's TV itself, or Treasurr showing Paul what it looks like (its own
     /// Keychain item; Treasurr's cache and poster loader are left alone).
@@ -77,6 +81,18 @@ final class FamilyAppModel {
         pendingInvite = invite
     }
 
+    /// A tapped notification.
+    func open(_ note: PhoneNotifications.Note) {
+        switch note.kind {
+        case "livetv": tab = .liveTV
+        case "title":
+            tab = .library
+            titleToOpen = note.ref.flatMap { FamilyTitleRef($0) }
+            titlesOpened += 1
+        default: break
+        }
+    }
+
     /// Keeps a new sign-in in the Keychain and opens the app on it.
     func signedIn(_ new: FamilyAccount) {
         do {
@@ -106,7 +122,8 @@ final class FamilyAppModel {
     func forget(notice: String?) {
         Keychain.delete(service: Self.service(role), account: Self.keychainAccount)
         account = nil
-        tab = .home
+        tab = .library
+        titleToOpen = nil
         self.notice = notice
         UserDefaults.standard.removeObject(forKey: FamilyHomeModel.seenKey)
         guard role == .app else { return }

@@ -200,8 +200,21 @@ public final class FamilyHomeModel {
         var list = requests.filter { $0.id != request.id }
         list.append(request)
         requests = Self.sorted(list)
-        picks = picks.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId ? $0.with(request.status) : $0 }
+        picks = picks.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId && !$0.status.isReady ? $0.with(request.status) : $0 }
     }
+
+    /// Where a title in a list stands: their own request knows best how far
+    /// along it is.
+    public func status(of title: FamilyTitle) -> FamilyStatus {
+        guard !title.status.isReady,
+              let request = requests.first(where: { $0.kind == title.kind && $0.tmdbId == title.tmdbId }),
+              request.status.isOnItsWay || request.status.isReady
+        else { return title.status }
+        return request.status
+    }
+
+    /// Something they asked for is on its way: the Library looks now and then.
+    public var hasMoving: Bool { requests.contains { $0.status.isOnItsWay && !$0.status.isReady } }
 
     /// Marks these (default: all of `newlyReady`) as celebrated.
     public func celebrated(_ ids: [Int]? = nil) {
@@ -242,14 +255,14 @@ public final class FamilyHomeModel {
         defaults.set(Array(seen.sorted(by: >).prefix(Self.seenLimit)), forKey: Self.seenKey)
     }
 
-    // MARK: Home's short list
+    // MARK: The Library's row of requests
 
-    /// How many requests Home shows; the rest are a tap away.
-    public static let homeLimit = 3
-    /// What was asked for this recently stays on Home.
+    /// How many requests the Library's row shows; the rest are a tap away.
+    public static let homeLimit = 6
+    /// What was asked for this recently stays in the row.
     static let recentDays = 14
 
-    /// Home's short list, at most `homeLimit`: what just became ready, then
+    /// The Library's row of requests, at most `homeLimit`: what just became ready, then
     /// what's on its way, then anything asked for in the last two weeks.
     public func recent(now: Date = .now) -> [FamilyRequest] {
         let since = now.addingTimeInterval(-Double(Self.recentDays) * 86_400)
@@ -313,86 +326,178 @@ public final class FamilyHomeModel {
 
 // MARK: - A title
 
-/// The title sheet: what it is, and one button that says what will happen.
+/// A title's page: what it is, one button that says what will happen, and
+/// where it's at, live, until it's ready.
 @MainActor
 @Observable
 public final class FamilyTitleModel {
-    /// What the sheet shows straight away (from the list it was opened from).
+    /// What the page shows straight away (from the list it was opened from).
     public let title: FamilyTitle
     public private(set) var detail: FamilyTitleDetail?
     public private(set) var error: APIError?
-    public private(set) var asking = false
-    /// Set once they've asked here: the sheet says it's done.
+    /// What's being asked for right now.
+    public private(set) var asking: FamilySeasons?
+    /// The last thing they asked for here.
     public private(set) var asked: FamilyRequest?
     /// Why asking didn't work, in plain words.
     public private(set) var problem: String?
+
+    private var loadRun = 0
 
     public init(_ title: FamilyTitle) {
         self.title = title
     }
 
     public var status: FamilyStatus {
+        let known = detail?.status ?? title.status
+        guard known.stage == .none else { return known }
+        // Just asked, and the server's page hasn't caught up.
         if let asked { return asked.status }
-        guard let detail else { return title.status }
         // Opened from their declined request: Seerr has forgotten the title
         // again, but Paul's answer is what matters to them.
-        if title.status.stage == .declined && detail.status.stage == .none { return title.status }
-        return detail.status
+        return title.status.stage == .declined ? title.status : known
     }
+
+    public var seasons: [FamilySeason] { detail?.seasonList ?? [] }
 
     /// What the big button does.
     public enum Action: Equatable, Sendable {
-        /// "Get this movie", "Get this show", "Get it when it comes out".
+        /// "Request", or "Request the rest" of a show that's partly here.
         case ask(String)
-        /// A show with some of it here: "Get the rest".
-        case askRest(String)
+        /// Only one season or so at a time: from the list.
+        case pickSeason
         /// Nothing to do: the status says where it's at.
         case none
+        /// Their limit is used up; the sentence says so.
+        case limit(String)
         /// Seerr has no account for them yet.
         case notSetUp
     }
 
-    public func action(canRequest: Bool) -> Action {
-        guard asked == nil else { return .none }
+    public func action(_ me: FamilyMe?) -> Action {
         let stage = status.stage
-        guard stage == .none || stage == .partial else { return .none }
-        guard canRequest else { return .notSetUp }
-        if stage == .partial { return title.kind == .tv ? .askRest("Get the rest of the show") : .none }
-        if detail?.comesOut != nil { return .ask("Get it when it comes out") }
-        return .ask(title.kind == .movie ? "Get this movie" : "Get this show")
+        let rest = stage == .partial && title.kind == .tv && seasons.contains(where: \.canAsk)
+        guard stage == .none || rest else { return .none }
+        guard me?.canRequest ?? true else { return .notSetUp }
+        if let limit = me?.limits?.limit(for: title.kind), limit.left < 1,
+           let sentence = me?.limits?.sentence(for: title.kind) {
+            return .limit(sentence)
+        }
+        // All of it is too much, and the newest season is here: the season
+        // list below has the buttons.
+        if title.kind == .tv, !seasons.isEmpty, !canAskForAll(me), !canAskForNewest { return .pickSeason }
+        return .ask(rest ? "Request the rest" : "Request")
     }
 
-    /// The sentence after asking.
-    public var doneMessage: String? {
-        guard let asked else { return nil }
-        return asked.status.stage == .waiting
-            ? "Done! Paul will take a look soon. You'll see it on your home screen."
-            : "Done! It's on its way. You'll see it on your home screen when it's ready."
+    /// Whether the whole show (what's missing of it) fits in what they may
+    /// still ask for. Otherwise they pick seasons.
+    public func canAskForAll(_ me: FamilyMe?) -> Bool {
+        guard let left = me?.limits?.seasons?.left else { return true }
+        let missing = seasons.isEmpty ? detail?.seasons ?? 1 : seasons.filter(\.canAsk).count
+        return missing <= left
     }
+
+    /// The newest season is there to be asked for.
+    public var canAskForNewest: Bool {
+        seasons.isEmpty || seasons.max { $0.number < $1.number }?.canAsk == true
+    }
+
+    public func canAsk(for season: FamilySeason, _ me: FamilyMe?) -> Bool {
+        ![.declined, .unavailable].contains(status.stage) && season.canAsk && me?.canRequest ?? true && (me?.limits?.seasons?.left ?? 1) > 0
+    }
+
+    // MARK: Requested, downloading, ready
+
+    /// Something about it can change by itself: keep looking.
+    public var isMoving: Bool {
+        Self.isMoving(status) || seasons.contains { Self.isMoving($0.status) }
+    }
+
+    private static func isMoving(_ status: FamilyStatus) -> Bool {
+        [.waiting, .approved, .downloading, .failed, .unknown].contains(status.stage)
+    }
+
+    public struct Step: Sendable, Equatable, Identifiable {
+        public enum State: Sendable { case done, now, later }
+        public let id: Int
+        public let title: String
+        public let state: State
+        /// 0–1, while this step is downloading.
+        public let progress: Double?
+    }
+
+    /// The way from asked to ready; empty when it isn't on its way.
+    public var steps: [Step] {
+        let status = status
+        func way(_ asked: String, _ coming: String, now: Int, _ progress: Double? = nil) -> [Step] {
+            [asked, coming, "Ready to watch"].enumerated().map { n, title in
+                Step(id: n, title: title, state: n < now ? .done : n == now ? .now : .later, progress: n == 1 ? progress : nil)
+            }
+        }
+        switch status.stage {
+        case .waiting:
+            return way("Waiting for Paul to say yes", "Downloading", now: 0)
+        case .approved, .unknown:
+            let notOut = detail?.why == .notOut || detail?.why == .inCinemas
+            return way("Requested", notOut ? "Waiting for it to come out" : "Finding a copy", now: 1)
+        case .downloading:
+            return way("Requested", status.label, now: 1, status.progress)
+        default: return []
+        }
+    }
+
+    // MARK: Loading and asking
 
     public func load(_ context: any GatewayContext) async {
         guard let client = context.client else { return }
+        loadRun += 1
+        let run = loadRun
         do {
-            detail = try await client.familyTitle(title.kind, title.tmdbId)
+            let found = try await client.familyTitle(title.kind, title.tmdbId)
+            guard run == loadRun else { return }
+            detail = found
             error = context.report(nil)
         } catch {
+            guard run == loadRun else { return }
             if let apiError = context.report(error) {
                 self.error = apiError
             }
         }
     }
 
-    /// Asks for it. Shows: `.all` or `.latest` season(s).
+    /// Loads it and, while it's on its way, looks again every so often, for as
+    /// long as the page is open.
+    public func follow(_ context: any GatewayContext, every pause: Duration = .seconds(10)) async {
+        await load(context)
+        while true {
+            do { try await Task.sleep(for: pause) } catch { return }
+            if isMoving || detail == nil, asking == nil {
+                await load(context)
+            }
+        }
+    }
+
+    /// Asks for it. Shows: every missing season, the newest, or one.
     @discardableResult
     public func ask(_ seasons: FamilySeasons = .all, _ context: any GatewayContext) async -> FamilyRequest? {
-        guard let client = context.client, !asking, asked == nil else { return nil }
-        asking = true
+        guard let client = context.client, asking == nil else { return nil }
+        if asked != nil {
+            // Again only for more of a show.
+            let left = switch seasons {
+            case .all: self.seasons.contains(where: \.canAsk)
+            case .latest: !self.seasons.isEmpty && canAskForNewest
+            case .number(let n): self.seasons.contains { $0.number == n && $0.canAsk }
+            }
+            guard left else { return nil }
+        }
+        asking = seasons
         problem = nil
-        defer { asking = false }
+        defer { asking = nil }
         do {
             let request = try await client.familyRequest(title.kind, title.tmdbId, seasons: seasons)
             asked = request
             context.noteSuccess()
+            await load(context)
             return request
         } catch {
             guard let apiError = APIError.from(error) else { return nil }
@@ -425,6 +530,11 @@ public final class FamilySearchModel {
     private var run = 0
 
     public init() {}
+
+    /// The results that fit the Library's movies/shows/ready choice.
+    public func results(_ filter: FamilyLibraryFilter) -> [FamilyTitle] {
+        results.filter { (filter.kind == nil || $0.kind == filter.kind) && (!filter.readyOnly || $0.status.isReady) }
+    }
 
     public var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -464,7 +574,7 @@ public final class FamilySearchModel {
     }
 
     public func asked(_ request: FamilyRequest) {
-        results = results.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId ? $0.with(request.status) : $0 }
+        results = results.map { $0.kind == request.kind && $0.tmdbId == request.tmdbId && !$0.status.isReady ? $0.with(request.status) : $0 }
     }
 }
 

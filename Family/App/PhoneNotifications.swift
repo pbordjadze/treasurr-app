@@ -8,11 +8,17 @@ import UserNotifications
 final class PhoneNotifications {
     static let shared = PhoneNotifications()
 
+    /// What one is about: "livetv", or "title" and which one.
+    nonisolated struct Note: Sendable {
+        let kind: String
+        let ref: String?
+    }
+
     private var waiting: [UUID: CheckedContinuation<PhoneToken, Never>] = [:]
     /// Tapped before the app was ready to go there.
-    private var opened: String?
-    /// Opens what a notification of this kind is about.
-    var onOpen: ((String) -> Void)? {
+    private var opened: Note?
+    /// Opens what a notification is about.
+    var onOpen: ((Note) -> Void)? {
         didSet {
             if let opened, let onOpen {
                 self.opened = nil
@@ -55,7 +61,7 @@ final class PhoneNotifications {
         for continuation in all.values { continuation.resume(returning: token) }
     }
 
-    func open(_ kind: String) {
-        if let onOpen { onOpen(kind) } else { opened = kind }
+    func open(_ note: Note) {
+        if let onOpen { onOpen(note) } else { opened = note }
     }
 }

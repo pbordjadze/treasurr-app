@@ -37,8 +37,8 @@ struct FamilySettingsView: View {
                     .listRowBackground(Theme.card)
                 }
                 Section {
-                    HowItWorksStep(number: 1, text: "Find a movie or show, and tap Get. You can ask for up to 10 things a day.")
-                    HowItWorksStep(number: 2, text: "It downloads by itself. You'll see it move along on your home screen.")
+                    HowItWorksStep(number: 1, text: "Find a movie or show in the Library. If it says Watch, it's here. If not, tap Request.")
+                    HowItWorksStep(number: 2, text: "It downloads by itself. Its page shows how far along it is.")
                     HowItWorksStep(number: 3, text: "When it says Ready to watch, open Jellyfin on your TV. It's there.")
                     HowItWorksStep(number: 4, text: "New seasons of shows you've watched come by themselves when they come out. No need to ask.")
                 } header: {
