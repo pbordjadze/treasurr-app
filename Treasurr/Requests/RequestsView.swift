@@ -30,6 +30,8 @@ struct RequestsView: View {
                     RequestSections(model: model, channels: channels)
                 }
             }
+            // An answered request moves down the list instead of vanishing.
+            .animation(.default, value: model.pending.map(\.id) + model.decided.map(\.id))
             .navigationTitle("Requests")
             .noteButton(screen: "requests")
             .searchable(text: $model.query, prompt: "Movies and shows")
@@ -122,7 +124,8 @@ private struct RequestSections: View {
             }
         }
         // Hidden when every recent request is still waiting above.
-        if !model.decided.isEmpty || !model.loaded || model.pending.isEmpty {
+        // And after a failed load with nothing to show: the error says it.
+        if !model.decided.isEmpty || (model.error == nil && (!model.loaded || model.pending.isEmpty)) {
             Section("Recent requests") {
                 if model.decided.isEmpty {
                     if model.loaded {

@@ -23,7 +23,7 @@ struct WatchedList: View {
                     ErrorRow(error: error)
                 }
             }
-            if model.days.isEmpty {
+            if model.days.isEmpty, model.error == nil {
                 Section {
                     if model.unavailable {
                         ContentUnavailableView(

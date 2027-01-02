@@ -56,7 +56,8 @@ final class AppModel {
     func unlock() async {
         guard isLocked else { return }
         if await authenticate("Unlock Treasurr") {
-            isLocked = false
+            // Only unlocking fades; locking is at once.
+            withAnimation(.easeOut(duration: 0.25)) { isLocked = false }
         }
     }
 

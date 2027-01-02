@@ -32,6 +32,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 24)
+                .animation(.smooth, value: layout)
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(Greeting.now())
@@ -58,6 +59,14 @@ struct HomeView: View {
                 SettingsView()
             }
         }
+    }
+
+    /// What decides which cards and rows show, so they ease in and out
+    /// rather than making the page jump on a refresh.
+    private var layout: [String] {
+        guard let d = model.dashboard else { return [] }
+        return d.downServices.map(\.id) + d.streams.map { "stream \($0.id)" }
+            + (d.queue?.items.map { "queue \($0.id)" } ?? [])
     }
 
     @ViewBuilder
