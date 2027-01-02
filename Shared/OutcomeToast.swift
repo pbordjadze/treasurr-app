@@ -23,12 +23,12 @@ private struct OutcomeToast: ViewModifier {
                 if let shown {
                     Label(shown.message, systemImage: shown.succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(shown.succeeded ? Color.primary : Color.red)
+                        .foregroundStyle(shown.succeeded ? Color.primary : Look.bad)
                         .lineLimit(3)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         // Rounded, not a capsule, so a two-line error keeps its corners.
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 12)

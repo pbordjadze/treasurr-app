@@ -1,130 +1,57 @@
 import SwiftUI
 import TreasurrKit
 
-// MARK: - Speeds
-
-struct TransferCard: View {
-    let transfer: Transfer?
-    let stale: Bool
-
-    var body: some View {
-        Card(stale: stale) {
-            HStack(spacing: 0) {
-                SpeedView(title: "Download", systemImage: "arrow.down.circle.fill", bytesPerSecond: transfer?.downBps, tint: .blue)
-                Divider()
-                SpeedView(title: "Upload", systemImage: "arrow.up.circle.fill", bytesPerSecond: transfer?.upBps, tint: .green)
-                    .padding(.leading, 16)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            if let transfer {
-                Text("\(Format.count(transfer.active)) active \(transfer.active == 1 ? "torrent" : "torrents") · \(Format.count(transfer.downloading)) downloading")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                // Not "0 B/s", which would look like a quiet box.
-                Text("No speeds from qBittorrent yet.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct SpeedView: View {
-    let title: String
-    let systemImage: String
-    let bytesPerSecond: Int64?
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: systemImage)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(tint)
-            Text(bytesPerSecond.map(Format.speed) ?? "–")
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(.default, value: bytesPerSecond)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 // MARK: - Services
 
+/// The night sky says how the server is. Tap it for every service.
 struct ServicesCard: View {
     let dashboard: Dashboard
 
     private var down: [ServiceStatus] { dashboard.downServices }
-    private var allUp: Bool { down.isEmpty && dashboard.servicesTotal > 0 }
-    /// No monitors reported yet: neither good nor bad news.
-    private var unknown: Bool { dashboard.servicesTotal == 0 }
+
+    private var title: String {
+        // No monitors reported yet: neither good nor bad news.
+        if dashboard.servicesTotal == 0 { return "No word yet" }
+        switch down.count {
+        case 0: return "All is well"
+        case 1: return "\(down[0].name) is down"
+        default: return "\(down.count) services are down"
+        }
+    }
 
     var body: some View {
         NavigationLink {
             ServicesList(services: dashboard.services)
         } label: {
-            Card(stale: dashboard.isStale("services")) {
-                HStack(spacing: 14) {
-                    Image(systemName: unknown ? "questionmark.circle.fill"
-                          : allUp ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                        .font(.title)
-                        .foregroundStyle(unknown ? Color.secondary : allUp ? Color.green : Color.orange)
-                        .symbolEffect(.bounce, value: down.count)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(unknown ? "No status yet" : allUp ? "All systems go" : "\(down.count) down")
-                            .font(.title3.weight(.bold))
-                        Text(unknown ? "Uptime Kuma hasn't reported" : "\(dashboard.servicesUp) of \(dashboard.servicesTotal) services up")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                if !dashboard.services.isEmpty {
-                    ServiceDots(services: dashboard.services)
-                }
+            NightCard {
+                Text(title)
+                    .font(.look(.title))
+                    .padding(.trailing, 72)
+                Text(dashboard.servicesTotal == 0
+                    ? "Uptime Kuma hasn't reported" : "\(dashboard.servicesUp) of \(dashboard.servicesTotal) services up")
+                    .font(.callout)
+                    .padding(.trailing, 72)
                 ForEach(down) { service in
                     HStack {
-                        StatusDot(service: service)
-                        Text(service.name)
-                            .font(.subheadline)
-                            .lineLimit(1)
+                        Text(service.name).fontWeight(.semibold)
                         Spacer()
                         if let since = service.since {
                             Text(since, format: .relative(presentation: .named))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .layoutPriority(1)
                         }
                     }
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .padding(.top, 4)
+                }
+                if dashboard.isStale("services") {
+                    Text("This may be out of date.").font(.footnote)
                 }
             }
+            .multilineTextAlignment(.leading)
         }
-        .buttonStyle(.plain)
-    }
-}
-
-/// One dot per monitor: a glanceable "is everything green?". As many rows as
-/// they need: in one row, enough monitors made the card wider than the screen.
-private struct ServiceDots: View {
-    let services: [ServiceStatus]
-
-    private let columns = [GridItem(.adaptive(minimum: 10, maximum: 10), spacing: 5)]
-
-    var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 5) {
-            ForEach(services) { service in
-                StatusDot(service: service, size: 10)
-            }
-        }
-        .accessibilityHidden(true)
+        .buttonStyle(.press)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows every service")
     }
 }
 
@@ -134,16 +61,16 @@ struct StatusDot: View {
 
     var color: Color {
         switch service.status {
-        case "up": .green
-        case "down": .red
-        case "maintenance": .blue
-        default: .orange
+        case "up": Look.good
+        case "down": Look.bad
+        case "maintenance": Look.accent
+        default: Look.warn
         }
     }
 
     var body: some View {
         Circle()
-            .fill(color.gradient)
+            .fill(color)
             .frame(width: size, height: size)
             .accessibilityLabel(service.status.capitalized)
     }
@@ -160,15 +87,15 @@ struct ServicesList: View {
     }
 
     var body: some View {
-        List(sorted) { service in
+        LookList { ForEach(sorted) { service in
             HStack(spacing: 12) {
                 StatusDot(service: service, size: 10)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(service.name)
                     Text(service.since.map { "\(service.status.capitalized) · \($0.formatted(.relative(presentation: .named)))" }
                          ?? service.status.capitalized)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -176,71 +103,128 @@ struct ServicesList: View {
                         Text(Format.percent(uptime))
                             .font(.subheadline.monospacedDigit())
                         Text("7 days")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Look.quiet)
                     }
                 }
             }
             .accessibilityElement(children: .combine)
-        }
+        } }
         .navigationTitle("Services")
+    }
+}
+
+// MARK: - Disk and stats
+
+struct DiskCard: View {
+    let disk: Disk
+    let stale: Bool
+
+    private var tint: Color {
+        switch disk.ratio {
+        case ..<0.75: Look.accent
+        case ..<0.9: Look.warn
+        default: Look.bad
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LookRing(disk.ratio, tint: tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Format.bytes(disk.freeBytes)) free")
+                    .font(.look(.headline))
+                Text(stale ? "Out of date" : "of \(Format.bytes(disk.limitBytes))")
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+            }
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+        }
+        .frame(minHeight: 48)
+        .lookCard(14)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Disk")
+        .accessibilityValue("\(Format.bytes(disk.freeBytes)) free of \(Format.bytes(disk.limitBytes))")
+    }
+}
+
+struct StatsTile: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "chart.bar.fill")
+                .font(.title2)
+                .foregroundStyle(Look.accent)
+                .frame(width: 44)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Stats").font(.look(.headline))
+                Text("Who watches what")
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .frame(minHeight: 48)
+        .lookCard(14)
+        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: - Streams
 
-struct StreamsCard: View {
+struct StreamsSection: View {
     let streams: [NowPlaying]
-    var liveTV: LiveTVNow? = nil
+    let liveTV: LiveTVNow?
     let stale: Bool
 
     var body: some View {
-        Card("Now watching", systemImage: "play.tv.fill", stale: stale) {
-            ForEach(streams) { stream in
-                HStack(spacing: 12) {
-                    PosterImage(path: stream.poster, symbol: stream.live == nil ? "tv" : "antenna.radiowaves.left.and.right", fit: stream.live != nil)
-                        .frame(width: 48, height: stream.live == nil ? 72 : 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            if stream.live != nil {
-                                LiveBadge()
-                            }
-                            Text(stream.title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                        }
-                        if let subtitle = stream.subtitle {
-                            Text(subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        HStack(spacing: 4) {
-                            Image(systemName: stream.paused ? "pause.fill" : "play.fill")
-                            Text("\(stream.user) · \(stream.device)")
-                                .lineLimit(1)
-                            if let end = stream.live?.end {
-                                Spacer()
-                                Text("until \(end, format: .dateTime.hour().minute())")
-                                    .monospacedDigit()
-                                    .lineLimit(1)
-                                    .layoutPriority(1)
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        PlayMethodBadge(method: stream.playMethod, reasons: stream.transcodeReasons)
-                        if stream.live == nil || stream.live?.end != nil {
-                            ProgressLine(value: stream.progress, tint: stream.paused ? .gray : (stream.live == nil ? .accentColor : .red))
-                        }
+        LookSection("Watching now") {
+            RowsCard(streams) { row($0) }
+            if let liveTV, let line = Self.liveLine(liveTV) {
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+            }
+        } trailing: {
+            if stale { StaleBadge() }
+        }
+    }
+
+    private func row(_ stream: NowPlaying) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            if stream.live == nil {
+                LookPoster(stream.poster, symbol: "tv", width: 46)
+            } else {
+                LogoTile(stream.poster, width: 46)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(stream.title)
+                    .font(.look(.headline))
+                    .lineLimit(2)
+                if let subtitle = stream.subtitle {
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
+                        .lineLimit(1)
+                }
+                HStack(spacing: 4) {
+                    if stream.paused { Image(systemName: "pause.fill").accessibilityLabel("Paused") }
+                    Text("\(stream.user) · \(stream.device)")
+                        .lineLimit(1)
+                    if let end = stream.live?.end {
+                        Spacer()
+                        Text("until \(end, format: .dateTime.hour().minute())")
+                            .lineLimit(1)
+                            .layoutPriority(1)
                     }
                 }
-            }
-            if let liveTV, let line = Self.liveLine(liveTV) {
-                Label(line, systemImage: "antenna.radiowaves.left.and.right")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
+                PlayMethodBadge(method: stream.playMethod, reasons: stream.transcodeReasons)
+                if stream.live == nil || stream.live?.end != nil {
+                    ProgressLine(value: stream.progress, tint: stream.paused ? .gray : Look.accent)
+                }
             }
         }
     }
@@ -264,185 +248,144 @@ struct StreamsCard: View {
     }
 }
 
-struct LiveBadge: View {
-    var body: some View {
-        Text("LIVE")
-            .font(.caption2.weight(.heavy))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(.red, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
-}
+// MARK: - Downloads
 
-// MARK: - Queue
-
-struct QueueCard: View {
-    let queue: Queue
+struct DownloadsSection: View {
+    let transfer: Transfer?
+    let queue: Queue?
     let stale: Bool
+    let onOpen: () -> Void
+
+    private var items: [QueueItem] { queue?.items ?? [] }
 
     var body: some View {
-        Card("Downloads", systemImage: "arrow.down.circle.fill", stale: stale) {
-            Text(summary)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            ForEach(queue.items) { item in
-                TitleLink(TitleDestination(app: item.app, arrId: item.arrId, media: item.media, title: item.title)) {
-                    HStack(spacing: 12) {
-                        PosterImage(path: item.poster)
-                            .frame(width: 40, height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                            HStack {
-                                if let subtitle = item.subtitle {
-                                    Text(subtitle).lineLimit(1)
-                                }
-                                Spacer()
-                                Text(status(item))
-                                    .monospacedDigit()
-                                    .lineLimit(1)
-                                    .layoutPriority(1)
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            ProgressLine(value: item.progress, tint: item.app == "radarr" ? .orange : .blue)
-                        }
+        LookSection("Downloads") {
+            VStack(alignment: .leading, spacing: 4) {
+                if let transfer {
+                    HStack(spacing: 20) {
+                        speed("arrow.down", transfer.downBps, "Downloading at")
+                        speed("arrow.up", transfer.upBps, "Uploading at")
                     }
+                } else {
+                    // Not "0 B/s", which would look like a quiet box.
+                    Text("No speeds from qBittorrent yet.")
                 }
-                .buttonStyle(.plain)
+                Text(summary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
+            .lookCard()
+            if !items.isEmpty {
+                RowsCard(items) { item in
+                    TitleLink(TitleDestination(app: item.app, arrId: item.arrId, media: item.media, title: item.title)) {
+                        row(item)
+                    }
+                    .buttonStyle(.press)
+                }
+            }
+        } trailing: {
+            HStack(spacing: 12) {
+                if stale { StaleBadge() }
+                Button("See all", action: onOpen)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("See all downloads")
+            }
+        }
+    }
+
+    private func speed(_ symbol: String, _ bytes: Int64, _ label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Look.accent)
+            Text(Format.speed(bytes))
+                .font(.look(.title3))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.default, value: bytes)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) \(Format.speed(bytes))")
+    }
+
+    private func row(_ item: QueueItem) -> some View {
+        HStack(spacing: 12) {
+            LookRing(item.progress)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.look(.headline))
+                    .lineLimit(1)
+                Text([item.subtitle, status(item)].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
         }
     }
 
     private var summary: String {
-        var parts = ["\(queue.downloading) downloading"]
-        if queue.importing > 0 { parts.append("\(queue.importing) importing") }
-        let other = queue.total - queue.downloading - queue.importing
-        if other > 0 { parts.append("\(other) waiting") }
+        var parts: [String] = []
+        if let queue, queue.total > 0 {
+            parts.append("\(queue.downloading) downloading")
+            if queue.importing > 0 { parts.append("\(queue.importing) importing") }
+            let other = queue.total - queue.downloading - queue.importing
+            if other > 0 { parts.append("\(other) waiting") }
+        } else {
+            parts.append("Nothing on its way")
+        }
+        if let transfer {
+            parts.append("\(Format.count(transfer.active)) active \(transfer.active == 1 ? "torrent" : "torrents")")
+        }
         return parts.joined(separator: " · ")
     }
 
-    private func status(_ item: QueueItem) -> String {
+    private func status(_ item: QueueItem) -> String? {
         if item.state == "importing" || item.state == "importPending" { return "Importing" }
-        // As Activity says it.
-        let percent = Format.wholePercent(item.progress)
-        if let left = Format.timeLeft(item.timeLeft) { return "\(percent)% · \(left) left" }
-        return "\(percent)%"
+        return Format.timeLeft(item.timeLeft).map { "\($0) left" }
     }
 }
 
-// MARK: - Disk
+// MARK: - Just arrived
 
-struct DiskCard: View {
-    let disk: Disk
-    let stale: Bool
-
-    private var tint: Color {
-        switch disk.ratio {
-        case ..<0.75: .green
-        case ..<0.9: .orange
-        default: .red
-        }
-    }
-
-    var body: some View {
-        Card("Disk", systemImage: "internaldrive.fill", stale: stale) {
-            HStack(spacing: 20) {
-                Ring(value: disk.ratio, tint: tint, lineWidth: 12) {
-                    Text(Format.percent(disk.ratio))
-                        .font(.system(.headline, design: .rounded).weight(.bold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .padding(20)
-                }
-                .frame(width: 96, height: 96)
-                VStack(alignment: .leading, spacing: 6) {
-                    StatTile(value: Format.bytes(disk.freeBytes), label: "free")
-                    Text("\(Format.bytes(disk.usedBytes)) of \(Format.bytes(disk.limitBytes)) used")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-}
-
-/// A circular gauge that animates to its value.
-struct Ring<Label: View>: View {
-    let value: Double
-    let tint: Color
-    let lineWidth: CGFloat
-    let label: Label
-
-    @State private var shown = 0.0
-
-    init(value: Double, tint: Color = .accentColor, lineWidth: CGFloat = 10, @ViewBuilder label: () -> Label) {
-        self.value = value
-        self.tint = tint
-        self.lineWidth = lineWidth
-        self.label = label()
-    }
-
-    var body: some View {
-        ZStack {
-            // A stroke is drawn half outside its circle: keep it in the frame.
-            Group {
-                Circle()
-                    .stroke(.quaternary, lineWidth: lineWidth)
-                Circle()
-                    .trim(from: 0, to: shown)
-                    .stroke(tint.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            .padding(lineWidth / 2)
-            label
-        }
-        .onAppear {
-            withAnimation(.spring(duration: 1.0)) { shown = min(max(value, 0), 1) }
-        }
-        .onChange(of: value) { _, new in
-            withAnimation(.spring(duration: 0.6)) { shown = min(max(new, 0), 1) }
-        }
-    }
-}
-
-// MARK: - Recently added
-
-struct RecentlyAddedCard: View {
+struct RecentlyAddedSection: View {
     let items: [RecentItem]
     let stale: Bool
 
+    @ScaledMetric(relativeTo: .footnote) private var scaled: CGFloat = 108
+    private var width: CGFloat { min(scaled, 160) }
+
+    init(items: [RecentItem], stale: Bool) {
+        self.items = items
+        self.stale = stale
+    }
+
     var body: some View {
-        Card("Recently added", systemImage: "sparkles", stale: stale) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(items) { item in
-                        TitleLink(TitleDestination(media: item.media, title: item.title)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                PosterImage(path: item.poster, symbol: item.kind == "movie" ? "film" : "tv")
-                                    .frame(width: 104, height: 156)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                Text(item.title)
-                                    .font(.caption.weight(.semibold))
-                                    .lineLimit(1)
-                                Text(item.subtitle ?? item.added.formatted(.relative(presentation: .named)))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 104)
+        LookSection("Just arrived") {
+            Shelf {
+                ForEach(items) { item in
+                    TitleLink(TitleDestination(media: item.media, title: item.title)) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            LookPoster(item.poster, symbol: item.kind == "movie" ? "film" : "tv", width: width)
+                                .padding(.bottom, 3)
+                            Text(item.title)
+                                .font(.footnote.weight(.semibold))
+                                .lineLimit(1)
+                            Text(item.subtitle ?? item.added.formatted(.relative(presentation: .named)))
+                                .font(.footnote)
+                                .foregroundStyle(Look.quiet)
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
+                        .frame(width: width, alignment: .leading)
                     }
+                    .buttonStyle(.press)
                 }
             }
-            // Scroll edge to edge inside the card, starting in line with the title,
-            // and clip at the card's sides rather than drawing past them.
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .padding(.horizontal, -16)
+        } trailing: {
+            if stale { StaleBadge() }
         }
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 import TreasurrKit
 
-/// Activity → History: everything Radarr and Sonarr did, newest first.
+/// Downloads → History: everything Radarr and Sonarr did, newest first.
 struct HistoryList: View {
     let model: ArrHistoryModel
 
@@ -14,7 +14,7 @@ struct HistoryList: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if app.needsRepair {
                 ListRepairBanner()
             }
@@ -40,7 +40,7 @@ struct HistoryList: View {
                         .id(model.items.count)
                 } else if model.items.isEmpty, model.error == nil {
                     Text("Nothing here.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             }
         }
@@ -81,16 +81,16 @@ struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if showsTitle {
                     Text(item.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.look(.headline))
                         .lineLimit(1)
                 }
                 Text(line)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                 if let source = item.event.source {
                     Text(source)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -105,11 +105,11 @@ struct HistoryRow: View {
 
     private var tint: Color {
         switch item.event.kind {
-        case .grabbed: .blue
-        case .imported: .green
-        case .failed: .red
-        case .deleted: .orange
-        default: .secondary
+        case .grabbed: Look.accent
+        case .imported: Look.good
+        case .failed: Look.bad
+        case .deleted: Look.warn
+        default: Look.quiet
         }
     }
 }
@@ -118,13 +118,13 @@ struct HistoryEventView: View {
     let item: HistoryItem
 
     var body: some View {
-        List {
+        LookList {
             Section {
                 Text(item.event.story)
                 if let source = item.event.source {
                     Text(source)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                         .textSelection(.enabled)
                 }
             }
@@ -155,11 +155,10 @@ struct TitleHistoryView: View {
     }
 
     var body: some View {
-        List {
+        Page {
             HistorySection(model: model, header: nil)
         }
         .navigationTitle("History")
-        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load(app) }
         .task { await model.load(app) }
     }
@@ -170,25 +169,31 @@ struct HistorySection: View {
     var header: String? = "History"
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: 12) {
+            if let header { LookHeading(header) }
             if let error = model.error {
-                ErrorRow(error: error)
+                LookNotice(error.localizedDescription)
             }
-            ForEach(model.items) { item in
-                NavigationLink {
-                    HistoryEventView(item: item)
-                } label: {
-                    HistoryRow(item: item, showsTitle: false)
+            if !model.items.isEmpty {
+                RowsCard(model.items) { item in
+                    NavigationLink {
+                        HistoryEventView(item: item)
+                    } label: {
+                        HStack {
+                            HistoryRow(item: item, showsTitle: false)
+                            Spacer(minLength: 0)
+                            Chevron()
+                        }
+                    }
+                    .buttonStyle(.press)
+                }
+            } else if model.error == nil {
+                if model.loaded {
+                    Text("Nothing has happened yet.").foregroundStyle(Look.quiet)
+                } else {
+                    LoadingPage()
                 }
             }
-            if !model.loaded, model.error == nil {
-                LoadingRow()
-            } else if model.items.isEmpty, model.error == nil {
-                Text("Nothing has happened yet.")
-                    .foregroundStyle(.secondary)
-            }
-        } header: {
-            if let header { Text(header) }
         }
     }
 }

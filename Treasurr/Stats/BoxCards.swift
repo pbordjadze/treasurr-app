@@ -10,48 +10,48 @@ struct LibraryCard: View {
     let stale: Bool
 
     var body: some View {
-        Card("Library", systemImage: "books.vertical.fill", stale: stale) {
+        Card("Library", stale: stale) {
             HStack(spacing: 18) {
                 Chart {
                     SectorMark(angle: .value("Size", Double(library.movieBytes)), innerRadius: .ratio(0.64), angularInset: 2)
-                        .foregroundStyle(Color.orange.gradient)
+                        .foregroundStyle(Look.soft)
                         .cornerRadius(4)
                     SectorMark(angle: .value("Size", Double(library.seriesBytes)), innerRadius: .ratio(0.64), angularInset: 2)
-                        .foregroundStyle(Color.blue.gradient)
+                        .foregroundStyle(Look.accent)
                         .cornerRadius(4)
                 }
                 .frame(width: 112, height: 112)
                 .overlay {
                     VStack(spacing: 0) {
                         Text(Format.bytes(library.bytes))
-                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .font(.look(.subheadline))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         Text("total")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Look.quiet)
                     }
                     .frame(maxWidth: 64)
                 }
                 VStack(alignment: .leading, spacing: 10) {
-                    LegendRow(color: .orange, label: "Movies", value: Format.bytes(library.movieBytes))
-                    LegendRow(color: .blue, label: "Shows", value: Format.bytes(library.seriesBytes))
+                    LegendRow(color: Look.soft, label: "Movies", value: Format.bytes(library.movieBytes))
+                    LegendRow(color: Look.accent, label: "Shows", value: Format.bytes(library.seriesBytes))
                 }
             }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                 GridRow {
-                    StatTile(value: Format.count(library.movies), label: "movies", systemImage: "film", tint: .orange)
-                    StatTile(value: Format.count(library.series), label: "shows", systemImage: "tv", tint: .blue)
-                    StatTile(value: Format.count(library.episodes), label: "episodes", systemImage: "square.stack", tint: .blue)
+                    StatTile(value: Format.count(library.movies), label: "movies")
+                    StatTile(value: Format.count(library.series), label: "shows")
+                    StatTile(value: Format.count(library.episodes), label: "episodes")
                 }
                 GridRow {
-                    StatTile(value: Self.days(library.daysOfContent), label: "to watch it all", systemImage: "hourglass", tint: .purple)
-                    StatTile(value: Format.hours(library.runtimeHours), label: "of runtime", systemImage: "clock", tint: .purple)
-                    StatTile(value: Format.count(library.moviesWanted), label: "movies wanted", systemImage: "star", tint: .yellow)
+                    StatTile(value: Self.days(library.daysOfContent), label: "to watch it all")
+                    StatTile(value: Format.hours(library.runtimeHours), label: "of runtime")
+                    StatTile(value: Format.count(library.moviesWanted), label: "movies wanted")
                 }
             }
             if let growth, growth.bytes.count >= 2 {
-                HistoryChart(points: growth.bytes, tint: .orange, format: { Format.bytes($0) })
+                HistoryChart(points: growth.bytes, tint: Look.accent, format: { Format.bytes($0) })
             } else {
                 CollectingNote(what: "Library growth")
             }
@@ -71,9 +71,9 @@ private struct LegendRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(color.gradient).frame(width: 10, height: 10)
+            Circle().fill(color).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 0) {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(.footnote).foregroundStyle(Look.quiet)
                 Text(value).font(.subheadline.weight(.semibold))
             }
         }
@@ -116,8 +116,8 @@ struct CollectingNote: View {
 
     var body: some View {
         Label("\(what) fills in day by day; the gateway started keeping history on Oct 4, 2026.", systemImage: "chart.line.uptrend.xyaxis")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.footnote)
+            .foregroundStyle(Look.quiet)
     }
 }
 
@@ -130,16 +130,16 @@ struct TorrentsCard: View {
     private var summary: TorrentSummary { torrents.summary }
 
     var body: some View {
-        Card("Seeding", systemImage: "arrow.up.arrow.down.circle.fill", stale: stale) {
+        Card("Seeding", stale: stale) {
             HStack(alignment: .top) {
-                StatTile(value: Format.bytes(summary.alltimeUploadBytes), label: "uploaded", systemImage: "arrow.up", tint: .green)
-                StatTile(value: summary.ratio.formatted(.number.precision(.fractionLength(2))), label: "ratio", systemImage: "scalemass", tint: .teal)
-                StatTile(value: Format.count(summary.count), label: "torrents", systemImage: "shippingbox", tint: .indigo)
+                StatTile(value: Format.bytes(summary.alltimeUploadBytes), label: "uploaded")
+                StatTile(value: summary.ratio.formatted(.number.precision(.fractionLength(2))), label: "ratio")
+                StatTile(value: Format.count(summary.count), label: "torrents")
             }
             if summary.uploadTodayBytes > 0 {
                 Text("\(Format.bytes(summary.uploadTodayBytes)) uploaded today")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -159,7 +159,7 @@ struct TorrentsCard: View {
             if torrents.uploadPerDay.count >= 2 {
                 Chart(torrents.uploadPerDay) { point in
                     BarMark(x: .value("Day", point.date, unit: .day), y: .value("Uploaded", point.y))
-                        .foregroundStyle(Color.green.gradient)
+                        .foregroundStyle(Look.accent)
                         .cornerRadius(2)
                 }
                 .chartYAxis {
@@ -181,11 +181,11 @@ struct TorrentsCard: View {
 
     static func color(for state: String) -> Color {
         switch state {
-        case "seeding": .green
-        case "downloading": .blue
+        case "seeding": Look.good
+        case "downloading": Look.accent
         case "paused": .gray
-        case "error": .red
-        default: .orange
+        case "error": Look.bad
+        default: Look.warn
         }
     }
 }
@@ -197,14 +197,14 @@ struct DiskHistoryCard: View {
     let stale: Bool
 
     var body: some View {
-        Card("Disk over time", systemImage: "internaldrive", stale: stale) {
+        Card("Disk over time", stale: stale) {
             if let current = disk.current {
                 Text("\(Format.bytes(current.usedBytes)) of \(Format.bytes(current.limitBytes)) used (\(Format.percent(current.ratio)))")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             if disk.days.count >= 2 {
-                HistoryChart(points: disk.days, tint: .blue, format: { Format.bytes($0) })
+                HistoryChart(points: disk.days, tint: Look.accent, format: { Format.bytes($0) })
             } else {
                 CollectingNote(what: "Disk history")
             }
@@ -234,14 +234,14 @@ struct UptimeCard: View {
     }
 
     var body: some View {
-        Card("Uptime", systemImage: "waveform.path.ecg", stale: stale) {
+        Card("Uptime", stale: stale) {
             HStack {
                 Spacer()
                 Text("24 h").frame(width: column, alignment: .trailing)
                 Text("7 days").frame(width: column, alignment: .trailing)
             }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Look.quiet)
             ForEach(services) { service in
                 HStack(spacing: 8) {
                     StatusDot(service: service)
@@ -265,15 +265,15 @@ struct UptimeCard: View {
                 ForEach(uptime.incidents.prefix(5)) { incident in
                     HStack {
                         Circle()
-                            .fill(incident.end == nil ? Color.red : Color.secondary)
+                            .fill(incident.end == nil ? Look.bad : Look.quiet)
                             .frame(width: 6, height: 6)
                         Text(incident.monitor)
                             .font(.subheadline)
                             .lineLimit(1)
                         Spacer()
                         Text(Self.describe(incident))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(Look.quiet)
                             .lineLimit(1)
                             .layoutPriority(1)
                     }
@@ -300,18 +300,20 @@ struct UpcomingCard: View {
     private static let shown = 8
 
     var body: some View {
-        Card("Coming up", systemImage: "calendar", stale: stale) {
+        Card("Coming up", stale: stale) {
             ForEach(items.prefix(Self.shown)) { item in
                 TitleLink(TitleDestination(app: item.app, arrId: item.arrId, media: item.media, title: item.title)) {
                     UpcomingRow(item: item)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
             }
             if items.count > Self.shown {
                 NavigationLink {
-                    List(items) { item in
-                        TitleLink(TitleDestination(app: item.app, arrId: item.arrId, media: item.media, title: item.title)) {
-                            UpcomingRow(item: item)
+                    LookList {
+                        ForEach(items) { item in
+                            TitleLink(TitleDestination(app: item.app, arrId: item.arrId, media: item.media, title: item.title)) {
+                                UpcomingRow(item: item)
+                            }
                         }
                     }
                     .navigationTitle("Coming up")
@@ -349,34 +351,32 @@ private struct UpcomingRow: View {
             VStack(spacing: 0) {
                 Text(item.date.formatted(Self.soon(item.date)
                     ? Date.FormatStyle.dateTime.weekday(.abbreviated) : Date.FormatStyle.dateTime.month(.abbreviated)))
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Look.quiet)
                 Text(item.date.formatted(.dateTime.day()))
-                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .font(.look(.title3))
             }
             .lineLimit(1)
             .frame(width: dayWidth)
-            PosterImage(path: item.poster, symbol: item.app == "radarr" ? "film" : "tv")
-                .frame(width: 34, height: 51)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            LookPoster(item.poster, symbol: item.app == "radarr" ? "film" : "tv", width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Text(item.subtitle ?? UpcomingCard.kindLabel(item.kind))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(1)
             }
             Spacer()
             if item.hasFile {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Look.good)
                     .accessibilityLabel("Downloaded")
             } else if item.kind != "episode" {
                 Text(UpcomingCard.kindLabel(item.kind))
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Look.quiet)
             }
         }
     }

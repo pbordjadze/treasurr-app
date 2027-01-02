@@ -8,6 +8,7 @@ struct TreasurrApp: App {
     @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
 
     init() {
+        Look.styleNavigationTitles()
         // Posters are cacheable for a day (Cache-Control: private, max-age=86400).
         URLCache.shared = URLCache(memoryCapacity: 20_000_000, diskCapacity: 150_000_000)
     }
@@ -16,6 +17,7 @@ struct TreasurrApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .tint(Look.accent)
                 .onOpenURL { url in model.open(url: url) }
                 .onContinueUserActivity(CSSearchableItemActionType) { activity in
                     AppRouter.shared.open(activity)

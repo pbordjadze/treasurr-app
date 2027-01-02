@@ -15,9 +15,9 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            LookForm {
                 if let session = app.session {
-                    Section("This phone") {
+                    ListSection("This phone") {
                         LabeledContent("Name", value: session.device.name)
                         LabeledContent("Access", value: session.device.scopes.joined(separator: ", "))
                         LabeledContent("Paired", value: (me?.createdAt ?? session.pairedAt).formatted(date: .abbreviated, time: .shortened))
@@ -25,7 +25,7 @@ struct SettingsView: View {
                             Text(session.device.id).monospaced()
                         }
                     }
-                    Section("Gateway") {
+                    ListSection("Gateway") {
                         LabeledContent("Server", value: session.baseURL.host() ?? session.baseURL.absoluteString)
                         LabeledContent("Version", value: health?.version ?? (healthFailed ? "Not reachable" : "…"))
                     }
@@ -101,7 +101,7 @@ struct SettingsView: View {
                 .onChange(of: spotlight) { _, on in
                     if on { LibrarySpotlight.updateFromCache() } else { LibrarySpotlight.clear() }
                 }
-                Section("About") {
+                ListSection("About") {
                     LabeledContent("Treasurr", value: Bundle.main.appVersion)
                     NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 }

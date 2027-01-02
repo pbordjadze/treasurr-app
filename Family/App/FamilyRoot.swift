@@ -1,14 +1,14 @@
 import SwiftUI
 import TreasurrKit
 
-/// Welcome or the Library, in Paul's colors. Treasurr shows it too, as a preview.
+/// Welcome, or the tabs. Treasurr shows it too, as a preview.
 struct FamilyRoot: View {
     @Environment(FamilyAppModel.self) private var app
 
     var body: some View {
         @Bindable var app = app
         ZStack {
-            NavyBackground()
+            Paper()
             if let account = app.account {
                 FamilyTabs()
                     .id(account.device.id)
@@ -19,9 +19,7 @@ struct FamilyRoot: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: app.account?.device.id)
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
-        .tint(Theme.sky)
+        .tint(Look.accent)
         .alert("You're already signed in", isPresented: $app.alreadySignedIn) {
             Button("OK", role: .cancel) {}
         } message: {

@@ -22,7 +22,7 @@ struct AddTitleView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            List {
+            LookList {
                 if let error = model.error {
                     Section {
                         ErrorRow(error: error)
@@ -50,7 +50,7 @@ struct AddTitleView: View {
                     }
                     if let searched = model.searched, model.results.isEmpty, !model.searching {
                         Text("Nothing found for “\(searched)”.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                 }
             }
@@ -100,16 +100,16 @@ private struct LookupRow: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                 Text(item.facts)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                 if item.inLibrary != nil {
                     Label("In your library", systemImage: "checkmark.circle.fill")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.good)
                 } else if let overview = item.overview, !overview.isEmpty {
                     Text(overview)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(Look.quiet)
                         .lineLimit(2)
                 }
             }
@@ -135,7 +135,7 @@ private struct AddFormView: View {
 
     var body: some View {
         @Bindable var model = model
-        Form {
+        LookForm {
             Section {
                 LookupRow(item: item, symbol: model.app == .radarr ? "film" : "tv")
                 if let overview = item.overview, !overview.isEmpty {
@@ -260,7 +260,7 @@ struct EditTitleView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            Form {
+            LookForm {
                 if let error = model.error {
                     Section {
                         ErrorRow(error: error)

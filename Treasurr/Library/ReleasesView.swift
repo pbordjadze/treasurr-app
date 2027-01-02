@@ -16,14 +16,14 @@ struct ReleasesView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if model.searching {
                 Section {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text("Asking the indexers. This can take a minute.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                 }
             }
@@ -31,7 +31,7 @@ struct ReleasesView: View {
                 Section {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                     Button("Try again") { Task { await model.load(again: true, app) } }
                 }
             }
@@ -46,7 +46,7 @@ struct ReleasesView: View {
                 }
                 if model.loaded, model.releases.isEmpty, !model.searching {
                     Text("The indexers have nothing for it.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             } header: {
                 if model.loaded, !model.releases.isEmpty {
@@ -152,7 +152,7 @@ private struct ReleaseRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: grabbed ? "checkmark.circle.fill" : release.rejected ? "exclamationmark.triangle.fill" : "circle")
-                .foregroundStyle(grabbed ? Color.green : release.rejected ? Color.orange : Color.secondary)
+                .foregroundStyle(grabbed ? Look.good : release.rejected ? Look.warn : Look.quiet)
                 .font(.footnote)
                 .padding(.top, 2)
                 .accessibilityLabel(grabbed ? "Downloading" : release.rejected ? "Not recommended" : "Approved")
@@ -161,24 +161,24 @@ private struct ReleaseRow: View {
                     .font(.footnote.weight(.medium))
                     .lineLimit(3)
                 Text([release.quality, release.coverage, Format.bytes(release.size), release.ageLabel].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                 HStack(spacing: 8) {
                     Text(release.indexer)
                     if release.isTorrent, let seeders = release.seeders {
                         Label("\(seeders)", systemImage: "arrow.up")
-                            .foregroundStyle(seeders == 0 ? Color.red : seeders < 5 ? Color.orange : Color.green)
+                            .foregroundStyle(seeders == 0 ? Look.bad : seeders < 5 ? Look.warn : Look.good)
                             .accessibilityLabel("\(seeders) seeders")
                     }
                     if release.isFreeleech {
-                        Text("Freeleech").foregroundStyle(.blue)
+                        Text("Freeleech").foregroundStyle(Look.accent)
                     }
                     if release.score != 0 {
                         Text(ArrScore.label(release.score))
                     }
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(Look.quiet)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,7 +202,7 @@ private struct ReleaseSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            LookList {
                 Section {
                     Text(release.title)
                         .font(.subheadline.weight(.semibold))
@@ -230,11 +230,11 @@ private struct ReleaseSheet: View {
                     }
                 }
                 if !release.rejections.isEmpty {
-                    Section("Why it was passed over") {
+                    ListSection("Why it was passed over") {
                         ForEach(release.rejections, id: \.self) {
                             Label($0, systemImage: "exclamationmark.triangle")
                                 .font(.subheadline)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Look.warn)
                         }
                     }
                 }

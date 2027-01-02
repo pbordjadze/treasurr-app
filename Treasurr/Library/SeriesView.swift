@@ -17,21 +17,19 @@ struct ArrSeriesView: View {
     }
 
     var body: some View {
-        List {
+        TitleScreen(
+            title: model.series?.title ?? title ?? "Show",
+            facts: model.series.map(facts)?.joined(separator: " · ") ?? "",
+            poster: model.series?.poster
+        ) {
             if let series = model.series {
                 SeriesSections(series: series, model: model)
             } else if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
+                LookNotice(error.localizedDescription)
             } else {
-                Section {
-                    LoadingRow()
-                }
+                LoadingPage()
             }
         }
-        .navigationTitle(model.series?.title ?? title ?? "Show")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let series = model.series {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -79,6 +77,10 @@ struct ArrSeriesView: View {
     }
 }
 
+private func facts(_ series: ArrSeries) -> [String] {
+    series.facts + [series.certification].compactMap { $0 }.filter { !$0.isEmpty }
+}
+
 private struct SeriesSections: View {
     let series: ArrSeries
     let model: ArrSeriesModel
@@ -86,47 +88,35 @@ private struct SeriesSections: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Section {
-            LibraryHeader(
-                poster: series.poster, symbol: "tv", title: series.title,
-                facts: series.facts + [series.certification].compactMap { $0 }.filter { !$0.isEmpty },
-                state: series.episodesState, ratings: series.ratings)
-        }
-        Section {
-            Toggle(isOn: Binding(
-                get: { series.isMonitored },
-                set: { on in Task { await model.setMonitored(on, app) } }
-            )) {
-                Label("Monitored", systemImage: "eye")
-            }
+        TitleStateCard(state: series.episodesState, ratings: series.ratings)
+        Button("Search for missing episodes") { Task { await model.searchSeries(app) } }
+            .buttonStyle(.main)
             .disabled(model.working.contains("series"))
-            Button {
-                Task { await model.searchSeries(app) }
-            } label: {
-                Label("Search for missing episodes", systemImage: "magnifyingglass")
-            }
-            .disabled(model.working.contains("series"))
+        MonitorCard("Keep looking for episodes", isOn: series.isMonitored) { on in
+            Task { await model.setMonitored(on, app) }
         }
-        Section("Seasons") {
-            ForEach(model.seasons) { season in
+        .disabled(model.working.contains("series"))
+        LookSection("Seasons") {
+            RowsCard(model.seasons) { season in
                 NavigationLink {
                     ArrSeasonView(model: model, number: season.number)
                 } label: {
                     SeasonRow(season: season)
                 }
+                .buttonStyle(.press)
             }
         }
         if let overview = series.overview, !overview.isEmpty {
-            Section("About") {
-                Text(overview)
-            }
+            LookSection("About") { Text(overview) }
         }
-        Section("Details") {
-            NavigationLink {
-                TitleHistoryView(.sonarr, id: series.id)
-            } label: {
-                Label("History", systemImage: "clock.arrow.circlepath")
-            }
+        LinkCard("History", symbol: "clock.arrow.circlepath") {
+            TitleHistoryView(.sonarr, id: series.id)
+        }
+        details
+    }
+
+    private var details: some View {
+        DetailsCard {
             DetailRow("Next episode", when(series.nextAiring))
             DetailRow("Quality profile", model.options?.profileName(series.qualityProfileId))
             DetailRow("Type", series.seriesType.flatMap(ArrSeriesType.init)?.label)
@@ -149,28 +139,40 @@ private struct SeriesSections: View {
 private struct SeasonRow: View {
     let season: ArrSeasonGroup
 
+    private var complete: Bool { season.downloaded == season.episodes.count }
+
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(season.title)
-                if let size = season.sizeOnDisk, size > 0 {
-                    Text(Format.bytes(size))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(season.title).font(.look(.headline))
+                Text([
+                    "\(season.downloaded) of \(season.episodes.count)",
+                    season.sizeOnDisk.flatMap { $0 > 0 ? Format.bytes($0) : nil },
+                ].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                    .accessibilityLabel("\(season.downloaded) of \(season.episodes.count) downloaded")
             }
-            Spacer()
+            Spacer(minLength: 0)
             if season.monitored == false {
-                Image(systemName: "bookmark.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Not monitored")
+                NotMonitored()
             }
-            Text("\(season.downloaded)/\(season.episodes.count)")
-                .monospacedDigit()
-                .foregroundStyle(season.downloaded == season.episodes.count ? Color.green : Color.secondary)
-                .accessibilityLabel("\(season.downloaded) of \(season.episodes.count) downloaded")
+            if complete, !season.episodes.isEmpty {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Look.good)
+                    .accessibilityLabel("Complete")
+            }
+            Chevron()
         }
+    }
+}
+
+struct NotMonitored: View {
+    var body: some View {
+        Image(systemName: "bookmark.slash")
+            .font(.footnote)
+            .foregroundStyle(Look.quiet)
+            .accessibilityLabel("Not monitored")
     }
 }
 
@@ -190,67 +192,31 @@ struct ArrSeasonView: View {
     private var season: ArrSeasonGroup? { model.seasons.first { $0.number == number } }
 
     var body: some View {
-        List {
+        Page(spacing: 24) {
             if let season {
-                Section {
-                    if let monitored = season.monitored {
-                        Toggle(isOn: Binding(
-                            get: { monitored },
-                            set: { on in Task { await model.setMonitored(season: number, on, app) } }
-                        )) {
-                            Label("Monitored", systemImage: "eye")
-                        }
-                        .disabled(model.working.contains("monitor-season-\(number)"))
-                    }
+                VStack(spacing: 10) {
                     if number > 0 {
-                        Button {
-                            Task { await model.searchSeason(number, app) }
-                        } label: {
-                            Label("Search for the season", systemImage: "magnifyingglass")
-                        }
-                        .disabled(model.working.contains("season-\(number)"))
+                        Button("Search for the season") { Task { await model.searchSeason(number, app) } }
+                            .buttonStyle(.main)
+                            .disabled(model.working.contains("season-\(number)"))
                     }
-                    NavigationLink {
+                    NavigationLink("Pick a release") {
                         ReleasesView(
                             .season(seriesId: model.id, season: number),
                             title: [model.series?.title, season.title].compactMap { $0 }.joined(separator: " · "))
-                    } label: {
-                        Label("Pick a release", systemImage: "list.bullet.rectangle")
                     }
+                    .buttonStyle(.quiet)
                 }
-                Section {
-                    ForEach(season.episodes) { episode in
-                        NavigationLink {
-                            ArrEpisodeView(model: model, id: episode.id)
-                        } label: {
-                            EpisodeRow(episode: episode)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button {
-                                Task { await model.searchEpisode(episode, app) }
-                            } label: {
-                                Label("Search", systemImage: "magnifyingglass")
-                            }
-                            .tint(.blue)
-                        }
-                        .swipeActions(edge: .leading) {
-                            Button {
-                                Task { await model.setMonitored(episode, !episode.isMonitored, app) }
-                            } label: {
-                                Label(
-                                    episode.isMonitored ? "Stop monitoring" : "Monitor",
-                                    systemImage: episode.isMonitored ? "bookmark.slash" : "bookmark")
-                            }
-                            .tint(.indigo)
-                        }
+                if let monitored = season.monitored {
+                    MonitorCard("Keep looking for episodes", isOn: monitored) { on in
+                        Task { await model.setMonitored(season: number, on, app) }
                     }
-                } footer: {
-                    Text("Swipe left to search for an episode, right to monitor it or stop.")
+                    .disabled(model.working.contains("monitor-season-\(number)"))
                 }
+                RowsCard(season.episodes) { episodeRow($0) }
             }
         }
         .navigationTitle(season?.title ?? "Season \(number)")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if app.canDelete, let season, season.downloaded > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -279,6 +245,34 @@ struct ArrSeasonView: View {
         .outcomeToast(model.outcome)
     }
 
+    private func episodeRow(_ episode: ArrEpisode) -> some View {
+        HStack(spacing: 4) {
+            NavigationLink {
+                ArrEpisodeView(model: model, id: episode.id)
+            } label: {
+                EpisodeRow(episode: episode)
+            }
+            .buttonStyle(.press)
+            Menu {
+                Button {
+                    Task { await model.searchEpisode(episode, app) }
+                } label: {
+                    Label("Search", systemImage: "magnifyingglass")
+                }
+                Button {
+                    Task { await model.setMonitored(episode, !episode.isMonitored, app) }
+                } label: {
+                    Label(
+                        episode.isMonitored ? "Stop looking for it" : "Keep looking for it",
+                        systemImage: episode.isMonitored ? "bookmark.slash" : "bookmark")
+                }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("More for \(episode.label)")
+        }
+    }
+
     private var question: String {
         guard let season else { return "" }
         let size = season.sizeOnDisk.map { " (\(Format.bytes($0)))" } ?? ""
@@ -301,25 +295,22 @@ private struct EpisodeRow: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(episode.label)
-                    .font(.subheadline)
                     .lineLimit(2)
                 if let aired = episode.aired {
                     Text([aired.formatted(date: .abbreviated, time: .omitted), episode.episodeFile?.quality?.name]
                         .compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
-            Spacer()
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
             if !episode.isMonitored {
-                Image(systemName: "bookmark.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Not monitored")
+                NotMonitored()
             }
             if episode.hasFile == true {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Look.good)
                     .accessibilityLabel("Downloaded")
             }
         }
@@ -343,50 +334,49 @@ struct ArrEpisodeView: View {
     private var episode: ArrEpisode? { model.seasons.lazy.flatMap(\.episodes).first { $0.id == id } }
 
     var body: some View {
-        List {
+        Page(spacing: 24) {
             if let episode {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(episode.title ?? episode.code)
-                            .font(.title3.bold())
-                        Text(facts(episode))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(episode.title ?? episode.code)
+                        .font(.look(.largeTitle))
+                    Text(facts(episode))
+                        .font(.subheadline)
+                        .foregroundStyle(Look.quiet)
                     if let overview = episode.overview, !overview.isEmpty {
-                        Text(overview)
+                        Text(overview).padding(.top, 4)
                     }
                 }
-                Section {
-                    Toggle(isOn: Binding(
-                        get: { episode.isMonitored },
-                        set: { on in Task { await model.setMonitored(episode, on, app) } }
-                    )) {
-                        Label("Monitored", systemImage: "eye")
-                    }
-                    .disabled(model.working.contains("monitor-\(id)"))
-                    Button {
-                        Task { await model.searchEpisode(episode, app) }
-                    } label: {
-                        Label("Search for it now", systemImage: "magnifyingglass")
-                    }
-                    .disabled(model.working.contains("search-\(id)"))
-                    NavigationLink {
+                VStack(spacing: 10) {
+                    Button("Search now") { Task { await model.searchEpisode(episode, app) } }
+                        .buttonStyle(.main)
+                        .disabled(model.working.contains("search-\(id)"))
+                    NavigationLink("Pick a release") {
                         ReleasesView(
                             .episode(id), title: [model.series?.title, episode.code].compactMap { $0 }.joined(separator: " "))
-                    } label: {
-                        Label("Pick a release", systemImage: "list.bullet.rectangle")
                     }
+                    .buttonStyle(.quiet)
                 }
+                MonitorCard("Keep looking for it", isOn: episode.isMonitored) { on in
+                    Task { await model.setMonitored(episode, on, app) }
+                }
+                .disabled(model.working.contains("monitor-\(id)"))
                 if let file = episode.episodeFile {
-                    Section("File") {
+                    LookSection("File") {
                         NavigationLink {
                             FileView(file: file)
                         } label: {
-                            FileRow(file: file)
+                            HStack {
+                                FileRow(file: file)
+                                Spacer(minLength: 0)
+                                Chevron()
+                            }
+                            .lookCard()
                         }
+                        .buttonStyle(.press)
                         if app.canDelete {
                             Button("Delete this file…", role: .destructive) { deleting = true }
+                                .foregroundStyle(Look.bad)
+                                .frame(minHeight: 44)
                                 .disabled(model.working.contains("series"))
                         }
                     }

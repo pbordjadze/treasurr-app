@@ -1,171 +1,119 @@
 import SwiftUI
 import TreasurrKit
 
-/// Activity (A1-8): the Arr download queues, qBittorrent's torrents with
-/// pause/resume/recheck/reannounce, what's missing, with search buttons, and
-/// what was watched recently.
-/// The open list refreshes while it's on screen: every 15 seconds, or once a
-/// minute for Watched, which the gateway serves from its cache.
-struct ActivityView: View {
+/// Downloads (A1-8): what Radarr and Sonarr are waiting for, qBittorrent's
+/// torrents, and what's missing, with search buttons. What happened before is
+/// behind the clock.
+/// The open list refreshes while it's on screen, every 15 seconds.
+struct DownloadsScreen: View {
     enum Segment: String, CaseIterable, Identifiable {
-        case downloads
-        case torrents
-        case missing
-        case history
-        case watched
+        case arriving, torrents, missing
 
-        var id: String { rawValue }
+        var id: Self { self }
 
         var label: String {
             switch self {
-            case .downloads: "Downloads"
+            case .arriving: "Arriving"
             case .torrents: "Torrents"
             case .missing: "Missing"
-            case .history: "History"
-            case .watched: "Watched"
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-            case .downloads: "arrow.down.circle"
-            case .torrents: "arrow.up.arrow.down.circle"
-            case .missing: "magnifyingglass.circle"
-            case .history: "clock.arrow.circlepath"
-            case .watched: "play.circle"
             }
         }
     }
 
-    @State private var segment: Segment = .downloads
+    @State private var segment = Segment.arriving
     @State private var downloads = DownloadsModel()
     @State private var torrents = TorrentsModel()
     @State private var missing = MissingModel()
     @State private var history = ArrHistoryModel()
-    @State private var watched = PlaysModel()
 
     var body: some View {
         NavigationStack {
             Group {
                 switch segment {
-                case .downloads:
-                    DownloadsList(model: downloads)
-                case .torrents:
-                    TorrentsList(model: torrents)
-                case .missing:
-                    MissingList(model: missing)
-                case .history:
-                    HistoryList(model: history)
-                case .watched:
-                    WatchedList(model: watched)
+                case .arriving: ArrivingList(model: downloads, segment: $segment)
+                case .torrents: TorrentsList(model: torrents, segment: $segment)
+                case .missing: MissingList(model: missing, segment: $segment)
                 }
             }
-            // The title is the list on screen; tap it to switch lists.
-            .navigationTitle(segment.label)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarTitleMenu {
-                Picker("Show", selection: $segment) {
-                    ForEach(Segment.allCases) { segment in
-                        Label(segment.label, systemImage: segment.systemImage).tag(segment)
+            .navigationTitle("Downloads")
+            .noteButton(screen: "activity")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        HistoryList(model: history).navigationTitle("History")
+                    } label: {
+                        Label("History", systemImage: "clock.arrow.circlepath")
                     }
                 }
             }
-            .noteButton(screen: "activity")
         }
     }
 }
 
-/// How often the open Activity list refreshes. Passthrough calls do reach the
+struct DownloadsSwitch: View {
+    @Binding var segment: DownloadsScreen.Segment
+
+    var body: some View {
+        Picker("Show", selection: $segment) {
+            ForEach(DownloadsScreen.Segment.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// How often the open list refreshes. Passthrough calls do reach the
 /// upstreams, so only the visible list polls, and only while the app is active.
 enum ActivityRefresh {
     static let interval: Duration = .seconds(15)
 }
 
-// MARK: - Downloads
+// MARK: - Arriving
 
-struct DownloadsList: View {
+struct ArrivingList: View {
     let model: DownloadsModel
+    @Binding var segment: DownloadsScreen.Segment
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @State private var importing: DownloadItem?
 
-    init(model: DownloadsModel) {
+    init(model: DownloadsModel, segment: Binding<DownloadsScreen.Segment>) {
         self.model = model
+        _segment = segment
     }
 
+    private var stuck: [DownloadItem] { model.items.filter { $0.problem != nil || $0.needsImport } }
+    private var moving: [DownloadItem] { model.items.filter { $0.problem == nil && !$0.needsImport } }
+
     var body: some View {
-        @Bindable var model = model
-        List {
-            if app.needsRepair {
-                ListRepairBanner()
-            }
-            if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
-            }
+        Page {
+            DownloadsSwitch(segment: $segment)
             // After a failed load with nothing to show, the error says it all:
-            // "Nothing downloading" might not be true.
+            // "Nothing on its way" might not be true.
+            if let error = model.error {
+                LookNotice(error.localizedDescription)
+            }
             if model.items.isEmpty, model.error == nil {
-                Section {
-                    if model.loaded {
-                        ContentUnavailableView(
-                            "Nothing downloading", systemImage: "checkmark.circle",
-                            description: Text("Radarr and Sonarr have nothing in their queues."))
-                    } else {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    }
+                if model.loaded {
+                    LookEmpty("Nothing on its way", "What you request or search for shows up here.")
+                } else {
+                    LoadingPage()
                 }
-            } else if !model.items.isEmpty {
-                Section {
-                    ForEach(model.items) { item in
-                        NavigationLink {
-                            DownloadDetailView(item: item, model: model)
-                        } label: {
-                            DownloadRow(item: item, working: model.working.contains(item.id))
-                        }
-                        .swipeActions(edge: .trailing) {
-                            if item.torrentHash != nil {
-                                Button {
-                                    Task { await model.togglePause(item, app) }
-                                } label: {
-                                    Label(item.isPaused ? "Resume" : "Pause", systemImage: item.isPaused ? "play.fill" : "pause.fill")
-                                }
-                                .tint(item.isPaused ? .green : .orange)
-                            }
-                        }
-                        .contextMenu {
-                            if item.torrentHash != nil {
-                                Button {
-                                    Task { await model.togglePause(item, app) }
-                                } label: {
-                                    Label(item.isPaused ? "Resume download" : "Pause download", systemImage: item.isPaused ? "play.fill" : "pause.fill")
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    Text(summary)
+            }
+            if !stuck.isEmpty {
+                LookSection("Stuck") {
+                    ForEach(stuck) { stuckCard($0) }
+                }
+            }
+            if !moving.isEmpty {
+                LookSection("On their way") {
+                    RowsCard(moving) { row($0) }
+                } trailing: {
+                    sortMenu
                 }
             }
         }
         .animation(.default, value: model.items.map(\.id))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Sort", selection: $model.order) {
-                        ForEach(DownloadsModel.Order.allCases) { Text($0.label).tag($0) }
-                    }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down")
-                }
-                .accessibilityLabel("Sort")
-            }
-        }
         .refreshable { await model.refresh(app) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -174,16 +122,65 @@ struct DownloadsList: View {
                 try? await Task.sleep(for: ActivityRefresh.interval)
             }
         }
+        .sheet(item: $importing) { item in
+            ImportView(item: item) { outcome in
+                Task { await model.changed(outcome, app) }
+            }
+        }
         .outcomeToast(model.outcome)
     }
 
-    private var summary: String {
-        let movies = model.items.filter { $0.app == .radarr }.count
-        let episodes = model.items.count - movies
-        var parts: [String] = []
-        if movies > 0 { parts.append(movies == 1 ? "1 movie" : "\(movies) movies") }
-        if episodes > 0 { parts.append(episodes == 1 ? "1 episode" : "\(episodes) episodes") }
-        return parts.joined(separator: " · ")
+    private var sortMenu: some View {
+        @Bindable var model = model
+        return Menu {
+            Picker("Sort", selection: $model.order) {
+                ForEach(DownloadsModel.Order.allCases) { Text($0.label).tag($0) }
+            }
+        } label: {
+            Label(model.order.label, systemImage: "arrow.up.arrow.down")
+                .frame(minHeight: 44)
+        }
+        .accessibilityLabel("Sort by \(model.order.label)")
+    }
+
+    private func link(_ item: DownloadItem) -> some View {
+        NavigationLink {
+            DownloadDetailView(item: item, model: model)
+        } label: {
+            DownloadRow(item: item, working: model.working.contains(item.id))
+        }
+        .buttonStyle(.press)
+    }
+
+    private func row(_ item: DownloadItem) -> some View {
+        HStack(spacing: 4) {
+            link(item)
+            if item.torrentHash != nil {
+                Button {
+                    Task { await model.togglePause(item, app) }
+                } label: {
+                    Image(systemName: item.isPaused ? "play.fill" : "pause.fill")
+                        .foregroundStyle(Look.accent)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.press)
+                .disabled(model.working.contains(item.id))
+                .accessibilityLabel("\(item.isPaused ? "Resume" : "Pause") \(item.title)")
+            }
+        }
+    }
+
+    private func stuckCard(_ item: DownloadItem) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            link(item)
+            if item.needsImport {
+                Button("Import by hand") { importing = item }
+                    .buttonStyle(.mainSmall)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .disabled(model.working.contains(item.id))
+            }
+        }
+        .lookCard()
     }
 }
 
@@ -192,50 +189,41 @@ struct DownloadRow: View {
     var working = false
 
     private var tint: Color {
-        if item.problem != nil { return .orange }
-        if item.isPaused { return .gray }
-        return item.app == .radarr ? .orange : .blue
+        if item.problem != nil { return Look.warn }
+        return item.isPaused ? .gray : Look.accent
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            PosterImage(path: item.poster, symbol: item.app == .radarr ? "film" : "tv")
-                .frame(width: 40, height: 60)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .top, spacing: 14) {
+            LookRing(item.progress, tint: tint)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.look(.headline))
+                    .lineLimit(2)
                 if let subtitle = item.subtitle {
                     Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                         .lineLimit(1)
                 }
-                HStack(spacing: 6) {
-                    Text(item.detail)
-                        .monospacedDigit()
-                    Spacer()
-                    if working {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
-                    if item.sizeBytes > 0 {
-                        Text(Format.bytes(item.sizeBytes))
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                ProgressLine(value: item.progress, tint: tint)
+                Text([item.detail, item.sizeBytes > 0 ? Format.bytes(item.sizeBytes) : nil]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Look.quiet)
                 if let problem = item.problem {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
+                    Text(problem)
+                        .font(.footnote)
+                        .foregroundStyle(Look.warn)
                         .lineLimit(3)
                 }
             }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if working {
+                ProgressView()
+            }
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -243,13 +231,15 @@ struct DownloadRow: View {
 
 struct TorrentsList: View {
     let model: TorrentsModel
+    @Binding var segment: DownloadsScreen.Segment
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var search = ""
 
-    init(model: TorrentsModel) {
+    init(model: TorrentsModel, segment: Binding<DownloadsScreen.Segment>) {
         self.model = model
+        _segment = segment
     }
 
     private var visible: [Torrent] {
@@ -260,9 +250,12 @@ struct TorrentsList: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if app.needsRepair {
                 ListRepairBanner()
+            }
+            Section {} header: {
+                DownloadsSwitch(segment: $segment).textCase(nil)
             }
             Section {
                 Picker("Show", selection: $model.filter) {
@@ -272,12 +265,13 @@ struct TorrentsList: View {
                 }
                 HStack {
                     Label(Format.speed(Int64(model.downloadSpeed)), systemImage: "arrow.down")
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(Look.accent)
                     Spacer()
                     Label(Format.speed(Int64(model.uploadSpeed)), systemImage: "arrow.up")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.accent)
                 }
-                .font(.subheadline.monospacedDigit())
+                .font(.look(.title3))
+                .monospacedDigit()
                 if let error = model.error {
                     ErrorRow(error: error)
                 }
@@ -285,7 +279,7 @@ struct TorrentsList: View {
             Section {
                 if model.shown != model.filter, model.error != nil {
                     Text("Pull down to try again.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 } else if model.shown != model.filter {
                     HStack {
                         Spacer()
@@ -294,37 +288,18 @@ struct TorrentsList: View {
                     }
                 } else if visible.isEmpty {
                     Text(search.isEmpty ? "No torrents here." : "No torrent names match “\(search)”.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 } else {
                     ForEach(visible) { torrent in
-                        TorrentRow(torrent: torrent, working: model.working.contains(torrent.hash))
-                            .swipeActions(edge: .trailing) {
-                                if let first = torrent.actions.first {
-                                    Button {
-                                        Task { await model.perform(first, on: torrent, app) }
-                                    } label: {
-                                        Label(first.label, systemImage: first.symbol)
-                                    }
-                                    .tint(first == .pause ? .orange : .green)
-                                }
-                            }
-                            .contextMenu {
-                                ForEach(torrent.actions, id: \.self) { action in
-                                    Button {
-                                        Task { await model.perform(action, on: torrent, app) }
-                                    } label: {
-                                        Label(action.label, systemImage: action.symbol)
-                                    }
-                                }
-                            }
+                        TorrentRow(torrent: torrent, working: model.working.contains(torrent.hash)) { action in
+                            Task { await model.perform(action, on: torrent, app) }
+                        }
                     }
                 }
             } header: {
                 if model.shown == model.filter {
-                    Text(visible.count == 1 ? "1 torrent" : "\(visible.count) torrents")
+                    ListHeading(visible.count == 1 ? "1 torrent" : "\(visible.count) torrents")
                 }
-            } footer: {
-                Text("Swipe to pause or resume; touch and hold for recheck and reannounce.")
             }
         }
         .searchable(text: $search, prompt: "Filter by name")
@@ -345,62 +320,66 @@ struct TorrentsList: View {
 
 struct TorrentRow: View {
     let torrent: Torrent
-    var working = false
+    let working: Bool
+    let perform: (TorrentAction) -> Void
+
+    init(torrent: Torrent, working: Bool = false, perform: @escaping (TorrentAction) -> Void) {
+        self.torrent = torrent
+        self.working = working
+        self.perform = perform
+    }
 
     private var tint: Color {
         switch torrent.phase {
-        case .downloading: .blue
-        case .seeding: .green
-        case .error: .red
-        case .stalled: .orange
+        case .downloading: Look.accent
+        case .seeding: Look.good
+        case .error: Look.bad
+        case .stalled: Look.warn
         default: .gray
         }
     }
 
+    private var facts: String {
+        [
+            torrent.size.flatMap { $0 > 0 ? Format.bytes($0) : nil },
+            torrent.ratio.map { "ratio \($0.formatted(.number.precision(.fractionLength(2))))" },
+            torrent.dlspeed > 0 ? "↓ \(Format.speed(Int64(torrent.dlspeed)))" : nil,
+            torrent.upspeed > 0 ? "↑ \(Format.speed(Int64(torrent.upspeed)))" : nil,
+            torrent.dlspeed > 0 ? torrent.etaLabel.map { "\($0) left" } : nil,
+        ].compactMap { $0 }.joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(torrent.name)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(torrent.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
                 Label(torrent.phase.label, systemImage: torrent.phase.symbol)
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(tint)
-                if let size = torrent.size, size > 0 {
-                    Text(Format.bytes(size))
-                }
-                if let ratio = torrent.ratio {
-                    Text("ratio \(ratio.formatted(.number.precision(.fractionLength(2))))")
-                }
-                Spacer()
-                if working {
-                    ProgressView()
-                        .controlSize(.mini)
+                Text(facts)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Look.quiet)
+                if torrent.progress < 1 {
+                    ProgressLine(value: torrent.progress, tint: tint)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            if torrent.progress < 1 {
-                ProgressLine(value: torrent.progress, tint: tint)
-            }
-            if torrent.dlspeed > 0 || torrent.upspeed > 0 {
-                HStack(spacing: 10) {
-                    if torrent.dlspeed > 0 {
-                        Label(Format.speed(Int64(torrent.dlspeed)), systemImage: "arrow.down")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if working {
+                ProgressView().frame(width: 44, height: 44)
+            } else if !torrent.actions.isEmpty {
+                Menu {
+                    ForEach(torrent.actions, id: \.self) { action in
+                        Button { perform(action) } label: { Label(action.label, systemImage: action.symbol) }
                     }
-                    if torrent.upspeed > 0 {
-                        Label(Format.speed(Int64(torrent.upspeed)), systemImage: "arrow.up")
-                    }
-                    if let eta = torrent.etaLabel {
-                        Text("\(eta) left")
-                    }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
                 }
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .accessibilityLabel("More for \(torrent.name)")
             }
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -408,94 +387,42 @@ struct TorrentRow: View {
 
 struct MissingList: View {
     let model: MissingModel
+    @Binding var segment: DownloadsScreen.Segment
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
 
-    init(model: MissingModel) {
+    init(model: MissingModel, segment: Binding<DownloadsScreen.Segment>) {
         self.model = model
+        _segment = segment
     }
 
     var body: some View {
-        List {
-            if app.needsRepair {
-                ListRepairBanner()
-            }
+        Page {
+            DownloadsSwitch(segment: $segment)
             if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
+                LookNotice(error.localizedDescription)
             }
             if model.movies.isEmpty, model.episodes.isEmpty, model.error == nil {
-                Section {
-                    if model.loaded {
-                        ContentUnavailableView(
-                            "Nothing missing", systemImage: "checkmark.seal",
-                            description: Text("Every monitored movie and aired episode has a file."))
-                    } else {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    }
+                if model.loaded {
+                    LookEmpty("Nothing missing", "Every monitored movie and aired episode has a file.")
+                } else {
+                    LoadingPage()
                 }
             }
             if !model.movies.isEmpty {
-                Section {
-                    ForEach(model.movies) { movie in
-                        // Opens the movie in Radarr, like a download does.
-                        NavigationLink {
-                            ArrMovieView(id: movie.id, title: movie.title)
-                        } label: {
-                            MissingRow(
-                                title: movie.title,
-                                subtitle: movie.missingLine,
-                                poster: movie.poster, symbol: "film",
-                                canSearch: movie.isAvailable ?? true,
-                                working: model.working.contains("movie-\(movie.id)"),
-                                searched: model.searched.contains("movie-\(movie.id)")
-                            ) {
-                                Task { await model.search(movie, app) }
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Movies")
-                } footer: {
+                LookSection("Movies") {
+                    RowsCard(model.movies) { movieRow($0) }
                     if model.totalMovies > model.movies.count {
-                        Text("The first \(model.movies.count) of \(model.totalMovies).")
+                        count("The first \(model.movies.count) of \(model.totalMovies).")
                     }
                 }
             }
             if !model.episodes.isEmpty {
-                Section {
-                    ForEach(model.episodes) { episode in
-                        let row = MissingRow(
-                            title: episode.series?.title ?? episode.code,
-                            subtitle: episode.missingLine,
-                            poster: episode.series?.poster, symbol: "tv",
-                            canSearch: true,
-                            working: model.working.contains("episode-\(episode.id)"),
-                            searched: model.searched.contains("episode-\(episode.id)")
-                        ) {
-                            Task { await model.search(episode, app) }
-                        }
-                        if let seriesId = episode.seriesId {
-                            NavigationLink {
-                                ArrSeriesView(id: seriesId, title: episode.series?.title)
-                            } label: {
-                                row
-                            }
-                        } else {
-                            row
-                        }
-                    }
-                } header: {
-                    Text("Episodes")
-                } footer: {
+                LookSection("Episodes") {
+                    RowsCard(model.episodes) { episodeRow($0) }
                     if model.totalEpisodes > model.episodes.count {
-                        Text("The newest \(model.episodes.count) of \(model.totalEpisodes).")
+                        count("The newest \(model.episodes.count) of \(model.totalEpisodes).")
                     }
                 }
             }
@@ -507,9 +434,42 @@ struct MissingList: View {
         }
         .outcomeToast(model.outcome)
     }
+
+    private func count(_ text: String) -> some View {
+        Text(text).font(.footnote).foregroundStyle(Look.quiet)
+    }
+
+    private func movieRow(_ movie: ArrMovie) -> some View {
+        MissingRow(
+            title: movie.title, subtitle: movie.missingLine, poster: movie.poster, symbol: "film",
+            canSearch: movie.isAvailable ?? true,
+            working: model.working.contains("movie-\(movie.id)"),
+            searched: model.searched.contains("movie-\(movie.id)")
+        ) {
+            Task { await model.search(movie, app) }
+        } destination: {
+            ArrMovieView(id: movie.id, title: movie.title)
+        }
+    }
+
+    private func episodeRow(_ episode: ArrEpisode) -> some View {
+        MissingRow(
+            title: episode.series?.title ?? episode.code, subtitle: episode.missingLine,
+            poster: episode.series?.poster, symbol: "tv", canSearch: true,
+            working: model.working.contains("episode-\(episode.id)"),
+            searched: model.searched.contains("episode-\(episode.id)")
+        ) {
+            Task { await model.search(episode, app) }
+        } destination: {
+            if let id = episode.seriesId {
+                ArrSeriesView(id: id, title: episode.series?.title)
+            }
+        }
+    }
 }
 
-private struct MissingRow: View {
+/// The title opens its page; the button beside it looks for the file.
+private struct MissingRow<Destination: View>: View {
     let title: String
     let subtitle: String
     let poster: String?
@@ -518,36 +478,40 @@ private struct MissingRow: View {
     let working: Bool
     let searched: Bool
     let search: () -> Void
+    @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        HStack(spacing: 12) {
-            PosterImage(path: poster, symbol: symbol)
-                .frame(width: 36, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+        HStack(spacing: 10) {
+            NavigationLink(destination: destination) {
+                HStack(spacing: 12) {
+                    LookPoster(poster, symbol: symbol, width: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.look(.headline))
+                            .lineLimit(2)
+                        Text(subtitle)
+                            .font(.footnote)
+                            .foregroundStyle(Look.quiet)
+                            .lineLimit(2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
             }
-            Spacer(minLength: 8)
+            .buttonStyle(.press)
             if canSearch {
                 Button(action: search) {
                     // Keeps its width while the spinner shows, so the title
                     // beside it doesn't reflow.
-                    Label(searched ? "Searching" : "Search", systemImage: searched ? "checkmark" : "magnifyingglass")
+                    Text(searched ? "Searching" : "Search")
                         .opacity(working ? 0 : 1)
                         .overlay {
                             if working { ProgressView() }
                         }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.quietSmall)
                 .disabled(working || searched)
-                .labelStyle(.titleAndIcon)
+                .accessibilityLabel("\(searched ? "Searching for" : "Search for") \(title)")
             }
         }
     }

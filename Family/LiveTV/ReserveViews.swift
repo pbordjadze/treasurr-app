@@ -10,46 +10,42 @@ struct ReservationsSection: View {
     @Environment(FamilyAppModel.self) private var app
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        LookSection("Save your spot") {
             if !model.reservations.isEmpty {
-                FamilySectionTitle(text: "Reserved", symbol: "calendar")
-                ForEach(model.reservations) { reservation in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(reservation.title ?? channelName(reservation))
-                            .font(.headline)
-                        Text("\(reservation.when) on \(channelName(reservation))")
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.75))
-                        if reservation.mine {
-                            Text("Yours")
-                                .font(.callout.weight(.semibold))
-                                .foregroundStyle(Theme.mint)
-                            Button("Take it back", systemImage: "arrow.uturn.backward") {
-                                Task { await model.cancel(reservation, app) }
-                            }
-                            .font(.callout.weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                            .tint(.white)
-                            .padding(.top, 6)
-                        } else {
-                            Text("Reserved by someone else")
-                                .font(.callout.weight(.semibold))
-                                .foregroundStyle(Theme.gold)
-                        }
-                    }
-                    .familyCard(padding: 14)
-                }
+                RowsCard(model.reservations) { row($0) }
             }
-            Button(action: onReserve) {
-                Label("Reserve Live TV", systemImage: "calendar.badge.plus")
-            }
-            .buttonStyle(.bigQuiet)
-            .disabled(channels.isEmpty)
-            Text("Only one channel can play at a time. Reserve it for a game or a show, so nobody else is on another channel then. Start watching within 15 minutes, or it opens up for everyone.")
+            Text("Only one channel can play at a time. Reserve it for a game or a show, and nobody else can be on another channel then.")
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Look.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Reserve Live TV", action: onReserve)
+                .buttonStyle(.quiet)
+                .disabled(channels.isEmpty)
         }
+    }
+
+    private func row(_ reservation: LiveReservation) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(reservation.title ?? channelName(reservation))
+                    .font(.look(.headline))
+                Text("\(reservation.when) on \(channelName(reservation))")
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                Text(reservation.mine ? "Yours" : "Reserved by someone else")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(reservation.mine ? Look.accent : Look.quiet)
+            }
+            Spacer(minLength: 0)
+            if reservation.mine {
+                Button("Take it back") {
+                    Task { await model.cancel(reservation, app) }
+                }
+                .buttonStyle(.quietSmall)
+                .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 
     private func channelName(_ reservation: LiveReservation) -> String {
@@ -74,45 +70,35 @@ struct ReserveView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    Text("Which channel?")
-                        .font(.title2.bold())
-                        .padding(.bottom, 6)
-                    ForEach(channels) { channel in
+                LookSection("Which channel?") {
+                    RowsCard(channels) { channel in
                         NavigationLink(value: channel) {
                             HStack(spacing: 14) {
-                                PosterImage(path: channel.logo, symbol: "tv", fit: true)
-                                    .frame(width: 60, height: 42)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .accessibilityHidden(true)
+                                LogoTile(channel.logo, width: 54)
                                 Text(channel.name)
                                     .font(.headline)
                                     .multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.forward")
-                                    .foregroundStyle(.white.opacity(0.5))
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                                     .accessibilityHidden(true)
                             }
-                            .familyCard(padding: 12)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                     }
                 }
                 .padding(20)
                 .readableWidth(680)
             }
-            .background(NavyBackground())
+            .background(Paper())
             .navigationTitle("Reserve Live TV")
             .navigationBarTitleDisplayMode(.inline)
-            .familyCloseButton(dismiss)
-            .familyBar()
+            .closeButton(dismiss)
             .navigationDestination(for: LiveChannel.self) { channel in
                 ReserveProgrammeView(model: model, channel: channel) { dismiss() }
             }
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
-        .tint(Theme.sky)
         .task { await model.refresh(app) }
     }
 }
@@ -136,35 +122,35 @@ private struct ReserveProgrammeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if let error = model.error {
-                    NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
+                    LookNotice(error.familyMessage, symbol: error.familySymbol)
                 }
                 if model.loadingGuide {
                     ProgressView()
-                        .tint(.white)
                         .frame(maxWidth: .infinity, minHeight: 120)
                 } else if model.days.isEmpty, model.error == nil {
                     Text("There's no programme list for this channel.")
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Look.quiet)
                 }
                 ForEach(model.days) { day in
                     Text(day.id.formatted(.dateTime.weekday(.wide).month().day()))
-                        .font(.title3.bold())
-                        .padding(.top, 10)
+                        .font(.look(.title3))
+                        .padding(.top, 18)
+                        .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(day.programmes, id: \.self) { programme in
                         row(programme)
+                        Divider()
                     }
                 }
             }
             .padding(20)
             .readableWidth(680)
         }
-        .background(NavyBackground())
+        .background(Paper())
         .navigationTitle(channel.name)
         .navigationBarTitleDisplayMode(.inline)
-        .familyBar()
         .task { await model.guide(channel, app) }
         .alert("That didn't work", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }) {
             Button("OK") {}
@@ -198,7 +184,7 @@ private struct ReserveProgrammeView: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(programme.start.formatted(date: .omitted, time: .shortened))
                     .font(.callout.monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Look.quiet)
                     .frame(minWidth: timeWidth, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(programme.title)
@@ -207,14 +193,14 @@ private struct ReserveProgrammeView: View {
                     if let refusal {
                         Text(refusal)
                             .font(.callout)
-                            .foregroundStyle(Theme.gold)
+                            .foregroundStyle(Look.warn)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .familyCard(padding: 14)
+            .padding(.vertical, 12)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .disabled(refusal != nil || model.working)
         .opacity(refusal == nil ? 1 : 0.55)
     }

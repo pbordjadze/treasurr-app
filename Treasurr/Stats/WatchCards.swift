@@ -15,22 +15,22 @@ struct WatchCard: View {
     }
 
     var body: some View {
-        Card("Watch time", systemImage: "play.rectangle.fill", stale: envelope.stale) {
+        Card("Watch time", stale: envelope.stale) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Format.hours(watch.totalHours))
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .font(.look(.largeTitle))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .contentTransition(.numericText())
                 Text("\(Format.count(watch.plays)) \(watch.plays == 1 ? "play" : "plays")")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(1)
                 Spacer()
                 if let bestDay {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text("Best day")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Look.quiet)
                         Text(Format.hours(bestDay.y))
                             .font(.subheadline.weight(.bold))
                     }
@@ -41,7 +41,7 @@ struct WatchCard: View {
                     x: .value("Day", point.date, unit: .day),
                     y: .value("Hours", point.y)
                 )
-                .foregroundStyle(Color.accentColor.gradient)
+                .foregroundStyle(Look.accent)
                 .cornerRadius(2)
             }
             .chartYAxis {
@@ -92,7 +92,7 @@ struct StreakCard: View {
             HStack(spacing: 16) {
                 Image(systemName: "flame.fill")
                     .font(.system(size: 44))
-                    .foregroundStyle(LinearGradient(colors: [.yellow, .orange, .red], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(Look.accent)
                     // Only when the streak changes, not every time the card scrolls into view.
                     .symbolEffect(.bounce, value: streaks.current)
                 VStack(alignment: .leading, spacing: 2) {
@@ -101,25 +101,27 @@ struct StreakCard: View {
                         .font(.title2.weight(.bold))
                     Text(todayLine)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(streaks.longest)")
-                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .font(.look(.title2))
                     Text("longest")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             if isRecord {
-                Label("New record!", systemImage: "trophy.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.orange)
+                HStack(spacing: 6) {
+                    Sparkle().fill(Look.gold).frame(width: 13, height: 13)
+                    Text("New record!")
+                }
+                .font(.look(.headline))
             } else if let longestRange {
                 Text("Longest streak: \(longestRange)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
         }
         .overlay {
@@ -187,7 +189,7 @@ struct ConfettiPiece {
     let color: Color
 
     static func burst(_ count: Int) -> [ConfettiPiece] {
-        let colors: [Color] = [.orange, .red, .yellow, .pink, .purple, .mint]
+        let colors: [Color] = [Look.gold, Look.accent, Look.plum, Look.soft]
         return (0..<count).map { _ in
             ConfettiPiece(
                 x: Double.random(in: 0.15...0.85),
@@ -195,7 +197,7 @@ struct ConfettiPiece {
                 vy: Double.random(in: -480 ... -200),
                 spin: Double.random(in: -540...540),
                 size: Double.random(in: 6...11),
-                color: colors.randomElement() ?? .orange)
+                color: colors.randomElement() ?? Look.accent)
         }
     }
 }
@@ -216,23 +218,23 @@ struct HeatmapCard: View {
     }
 
     var body: some View {
-        Card("When we watch", systemImage: "calendar.badge.clock", stale: stale) {
+        Card("When we watch", stale: stale) {
             if let peak {
                 Text("Busiest: \(peak)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(heatmap.hours.indices, id: \.self) { row in
                     HStack(spacing: 2) {
                         Text(rowLabel(row))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Look.quiet)
                             .lineLimit(1)
                             .frame(width: labelWidth, alignment: .leading)
                         ForEach(heatmap.hours[row].indices, id: \.self) { hour in
                             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(Color.accentColor.opacity(opacity(heatmap.hours[row][hour])))
+                                .fill(Look.accent.opacity(opacity(heatmap.hours[row][hour])))
                                 .aspectRatio(1, contentMode: .fit)
                         }
                     }
@@ -246,8 +248,8 @@ struct HeatmapCard: View {
                             .overlay(alignment: .leading) {
                                 if hour % 6 == 0 {
                                     Text(Self.hourLabel(hour))
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                        .font(.caption)
+                                        .foregroundStyle(Look.quiet)
                                         .fixedSize()
                                 }
                             }
@@ -300,11 +302,11 @@ struct TopListCard: View {
     let stale: Bool
 
     var body: some View {
-        Card(title, systemImage: systemImage, stale: stale) {
+        Card(title, stale: stale) {
             if items.isEmpty {
                 Text("Nothing watched in this range.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             } else {
                 let top = Array(items.prefix(5))
                 let maxHours = items.map(\.hours).max() ?? 1
@@ -312,7 +314,7 @@ struct TopListCard: View {
                     TitleLink(TitleDestination(media: top[index].media, title: top[index].title)) {
                         RankedRow(rank: index + 1, item: top[index], maxHours: maxHours, symbol: systemImage)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                 }
                 if items.count > top.count {
                     NavigationLink {
@@ -345,22 +347,20 @@ struct RankedRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text("\(rank)")
-                .font(.system(.headline, design: .rounded).weight(.bold))
-                .foregroundStyle(rank == 1 ? Color.orange : Color.secondary)
+                .font(.look(.headline))
+                .foregroundStyle(rank == 1 ? Look.accent : Look.quiet)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(width: rankWidth)
-            PosterImage(path: item.poster, symbol: symbol)
-                .frame(width: 36, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            LookPoster(item.poster, symbol: symbol, width: 40)
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 ProgressLine(value: maxHours > 0 ? item.hours / maxHours : 0)
                 Text("\(Format.hours(item.hours)) · \(Format.count(item.plays)) \(item.plays == 1 ? "play" : "plays")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
         }
     }
@@ -373,9 +373,11 @@ struct RankedList: View {
 
     var body: some View {
         let maxHours = items.map(\.hours).max() ?? 1
-        List(items.indices, id: \.self) { index in
-            TitleLink(TitleDestination(media: items[index].media, title: items[index].title)) {
-                RankedRow(rank: index + 1, item: items[index], maxHours: maxHours, symbol: symbol)
+        LookList {
+            ForEach(items.indices, id: \.self) { index in
+                TitleLink(TitleDestination(media: items[index].media, title: items[index].title)) {
+                    RankedRow(rank: index + 1, item: items[index], maxHours: maxHours, symbol: symbol)
+                }
             }
         }
         .navigationTitle(title)
@@ -389,18 +391,18 @@ struct UsersCard: View {
     let stale: Bool
 
     var body: some View {
-        Card("Who watches", systemImage: "person.2.fill", stale: stale) {
+        Card("Who watches", stale: stale) {
             Chart(users) { user in
                 BarMark(
                     x: .value("Hours", user.hours),
                     y: .value("User", user.title)
                 )
-                .foregroundStyle(by: .value("User", user.title))
+                .foregroundStyle(Look.accent)
                 .cornerRadius(4)
                 .annotation(position: .trailing) {
                     Text(Format.hours(user.hours))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             .chartLegend(.hidden)

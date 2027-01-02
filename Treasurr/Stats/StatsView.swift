@@ -22,22 +22,17 @@ struct StatsView: View {
                 .pickerStyle(.segmented)
 
                 if model.isEmpty, !model.loading, let error = model.error {
-                    ContentUnavailableView {
-                        Label("Can't load stats", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(error.localizedDescription)
-                    } actions: {
-                        Button("Try again") { Task { await model.refresh(app) } }
-                    }
-                    .padding(.top, 40)
+                    LookNotice(error.localizedDescription)
+                    Button("Try again") { Task { await model.refresh(app) } }
+                        .buttonStyle(.quiet)
                 } else if model.isEmpty, model.loading {
-                    ProgressView()
-                        .padding(.top, 80)
+                    LoadingPage()
                 }
                 if let watch = model.watch {
                     WatchCard(envelope: watch)
                         .rangeBound(model)
                 }
+                LinkCard("Recently watched", symbol: "clock") { WatchedList() }
                 if let streaks = model.streaks {
                     StreakCard(streaks: streaks.data, stale: streaks.stale)
                 }
@@ -59,15 +54,15 @@ struct StatsView: View {
                 }
                 StatsLowerCards(model: model)
                 if let error = model.error, !model.isEmpty {
-                    Label(error.localizedDescription, systemImage: "wifi.exclamationmark")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    LookNotice(error.localizedDescription)
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .readableWidth(900)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Paper())
         .navigationTitle("Stats")
         .noteButton(screen: "stats")
         .toolbar {

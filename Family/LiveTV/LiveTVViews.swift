@@ -1,10 +1,9 @@
 import SwiftUI
 import TreasurrKit
 
-/// The Live TV tab, for people with Live TV in Jellyfin: the channels to
-/// watch right here, what's recording now (to watch from the start, A26),
-/// "Live TV acting up?", asking for a channel, and their channel requests with
-/// Paul's replies.
+/// The Live TV tab, for people with Live TV in Jellyfin. On top, who has it
+/// right now (when it's somebody else); then games or channels to watch right
+/// here; then the evening reserved ahead. Help is always one tap away.
 struct LiveTVTab: View {
     let watch: FamilyWatchModel
     let channels: FamilyChannelsModel
@@ -16,7 +15,11 @@ struct LiveTVTab: View {
     @State private var asking = false
     @State private var helping = false
     @State private var reserving = false
+    @State private var turning = false
+    @State private var shows = Shows.games
     @State private var reservations = ReservationsModel()
+
+    private enum Shows: Hashable { case games, channels }
 
     init(watch: FamilyWatchModel, channels: FamilyChannelsModel, help: FamilyHelpModel, replay: ReplayModel) {
         self.watch = watch
@@ -25,82 +28,28 @@ struct LiveTVTab: View {
         self.replay = replay
     }
 
+    // In small parts: as one expression the compiler gives up on it.
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    // Only while something records: it's the thing to do now.
-                    if !replay.unavailable, !replay.recordings.isEmpty {
-                        FamilyReplaySection(model: replay)
-                    }
-                    if !watch.unavailable {
-                        WatchSection(model: watch, reservations: reservations)
-                        ReservationsSection(model: reservations, channels: watch.channels) {
-                            reserving = true
-                        }
-                    }
-                    VStack(spacing: 12) {
-                        Button {
-                            helping = true
-                        } label: {
-                            Label("Live TV acting up?", systemImage: "wrench.and.screwdriver.fill")
-                        }
-                        .buttonStyle(.big)
-                        Text("Slow, stopping, or won't play? Paul's helper checks the server and may fix it right away.")
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    VStack(spacing: 12) {
-                        Button {
-                            asking = true
-                        } label: {
-                            Label("Ask for a channel", systemImage: "plus.circle.fill")
-                        }
-                        .buttonStyle(.bigQuiet)
-                        Text("Missing a channel? Ask Paul to add it.")
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if let error = channels.error {
-                        NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
-                    }
-                    if !channels.requests.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            FamilySectionTitle(text: "Your channel requests", symbol: "list.bullet")
-                            ForEach(channels.open + channels.answered) { request in
-                                FamilyChannelRow(request: request)
-                                    .familyCard(padding: 14)
-                            }
-                        }
-                    }
+            page
+                .scrollDismissesKeyboard(.interactively)
+                .background(Paper())
+                .navigationTitle("Live TV")
+                .refreshable {
+                    await channels.refresh(app)
+                    await replay.refresh(app)
+                    await watch.refresh(app)
+                    await reservations.refresh(app)
                 }
-                .padding(20)
-                .readableWidth(680)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(NavyBackground())
-            .navigationTitle("Live TV")
-            .refreshable {
-                await channels.refresh(app)
-                await replay.refresh(app)
-                await watch.refresh(app)
-                await reservations.refresh(app)
-            }
-            .toolbar {
-                // The list of channels is long, and the help below it far away.
-                if !watch.unavailable {
+                .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Help") { helping = true }
-                            .font(.headline)
-                            .accessibilityLabel("Live TV acting up?")
+                        Button("Live TV acting up?", systemImage: "questionmark") { helping = true }
                     }
                 }
-            }
-            .familyBar()
         }
         .outcomeToast(replay.outcome)
+        .outcomeToast(reservations.outcome)
+        .outcomeToast(watch.outcome)
         .task(id: scenePhase) {
             // Who's watching, so a channel opens up when they stop.
             guard scenePhase == .active else { return }
@@ -110,82 +59,168 @@ struct LiveTVTab: View {
             guard scenePhase == .active else { return }
             await reservations.poll(app)
         }
-        .outcomeToast(reservations.outcome)
-        .outcomeToast(watch.outcome)
-        .sheet(isPresented: $reserving) {
-            ReserveView(model: reservations, channels: watch.channels)
-        }
-        .fullScreenCover(isPresented: Binding {
-            watch.watching != nil
-        } set: { shown in
-            if !shown { watch.stop(app) }
-        }) {
-            WatchView(model: watch, help: help)
-        }
-        .toolbarBackground(LiveTheme.bar, for: .tabBar)
-        .toolbarBackgroundVisibility(.visible, for: .tabBar)
         .task(id: scenePhase) {
             // Where their TV is, every few seconds while this shows.
             guard scenePhase == .active else { return }
             await replay.poll(app)
         }
-        .sheet(isPresented: $asking) {
-            ChannelsView(channels: channels)
+        .modifier(sheets)
+    }
+
+    private var sheets: LiveTVSheets {
+        LiveTVSheets(watch: watch, channels: channels, help: help, reservations: reservations,
+                     asking: $asking, helping: $helping, reserving: $reserving, turning: $turning)
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                // Only while something records: it's the thing to do now.
+                if !replay.unavailable, !replay.recordings.isEmpty {
+                    FamilyReplaySection(model: replay)
+                }
+                if !watch.unavailable { watching }
+                more
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .readableWidth(720)
         }
-        .sheet(isPresented: $helping, onDismiss: {
-            // An answer is for that time: next time starts fresh. A check
-            // still running keeps going, and shows when this opens again.
-            if case .answered = help.phase { help.reset() }
-        }) {
-            HelpView(help: help)
+    }
+
+    @ViewBuilder private var watching: some View {
+        LiveStatusCard(model: watch) { turning = true }
+        if let error = watch.error {
+            LookNotice(error.familyMessage, symbol: error.familySymbol)
         }
-        .onChange(of: app.titlesOpened) {
-            // The title's page is in the Library. What they're watching stays.
-            reserving = false
-            asking = false
-            helping = false
+        if watch.channels.isEmpty {
+            if !watch.loaded {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+            } else if watch.error == nil {
+                LookEmpty("No channels yet", "Ask Paul for one below.")
+            }
+        } else {
+            if watch.sports.isEmpty {
+                LiveChannelList(model: watch)
+            } else {
+                Picker("Show", selection: $shows) {
+                    Text("Games").tag(Shows.games)
+                    Text("Channels").tag(Shows.channels)
+                }
+                .pickerStyle(.segmented)
+                if shows == .games {
+                    LiveGames(model: watch, reservations: reservations)
+                } else {
+                    LiveChannelList(model: watch)
+                }
+            }
+            ReservationsSection(model: reservations, channels: watch.channels) { reserving = true }
         }
-        .tint(LiveTheme.accent)
-        .environment(\.liveLook, true)
+    }
+
+    /// Channels they asked for, and the way to ask.
+    private var more: some View {
+        LookSection("Missing a channel?") {
+            if let error = channels.error {
+                LookNotice(error.familyMessage, symbol: error.familySymbol)
+            }
+            if !channels.requests.isEmpty {
+                RowsCard(channels.open + channels.answered) { FamilyChannelRow(request: $0) }
+            }
+            Button("Ask Paul for a channel") { asking = true }
+                .buttonStyle(.quiet)
+        }
+    }
+}
+
+/// Everything that opens over the tab.
+private struct LiveTVSheets: ViewModifier {
+    let watch: FamilyWatchModel
+    let channels: FamilyChannelsModel
+    let help: FamilyHelpModel
+    let reservations: ReservationsModel
+    @Binding var asking: Bool
+    @Binding var helping: Bool
+    @Binding var reserving: Bool
+    @Binding var turning: Bool
+
+    @Environment(FamilyAppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $reserving) {
+                ReserveView(model: reservations, channels: watch.channels)
+            }
+            .sheet(isPresented: $turning) {
+                AskForLiveTV(model: watch)
+            }
+            .sheet(isPresented: $asking) {
+                ChannelsView(channels: channels)
+            }
+            .sheet(isPresented: $helping, onDismiss: {
+                // An answer is for that time: next time starts fresh. A check
+                // still running keeps going, and shows when this opens again.
+                if case .answered = help.phase { help.reset() }
+            }) {
+                HelpView(help: help)
+            }
+            .fullScreenCover(isPresented: Binding {
+                watch.watching != nil
+            } set: { shown in
+                if !shown { watch.stop(app) }
+            }) {
+                WatchView(model: watch, help: help)
+            }
+            .onChange(of: app.titlesOpened) {
+                // The title's page is on Home. What they're watching stays.
+                reserving = false
+                turning = false
+                asking = false
+                helping = false
+            }
     }
 }
 
 struct FamilyChannelRow: View {
     let request: ChannelRequest
     /// "Take it back", while Paul hasn't answered.
-    var onWithdraw: (() -> Void)?
+    let onWithdraw: (() -> Void)?
+
+    init(request: ChannelRequest, onWithdraw: (() -> Void)? = nil) {
+        self.request = request
+        self.onWithdraw = onWithdraw
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(request.channel)
-                .font(.headline)
-            Text(request.status.familyLabel)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(color)
-            if let reply = request.reply, !reply.isEmpty {
-                Label("Paul: \(reply)", systemImage: "text.bubble.fill")
-                    .font(.callout)
-                    .foregroundStyle(.white.opacity(0.8))
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(request.channel)
+                    .font(.look(.headline))
+                Text(request.status.familyLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(color)
+                if let reply = request.reply, !reply.isEmpty {
+                    Text("Paul: \(reply)")
+                        .font(.callout)
+                        .padding(.top, 2)
+                }
             }
+            Spacer(minLength: 0)
             if request.status == .pending, let onWithdraw {
-                Button("Take it back", systemImage: "arrow.uturn.backward", action: onWithdraw)
-                    .font(.callout.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .tint(.white)
-                    .padding(.top, 6)
+                Button("Take it back", action: onWithdraw)
+                    .buttonStyle(.quietSmall)
+                    .fixedSize()
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 
     private var color: Color {
         switch request.status {
-        case .pending: Theme.gold
-        case .approved: Theme.sky
-        case .added: Theme.mint
-        case .declined, .withdrawn, .unknown: .white.opacity(0.6)
+        case .pending, .approved: Look.accent
+        case .added: Look.good
+        case .declined, .withdrawn, .unknown: Look.quiet
         }
     }
 }
@@ -210,88 +245,29 @@ struct ChannelsView: View {
     }
 
     var body: some View {
-        @Bindable var channels = channels
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Which channel?")
-                            .font(.title2.bold())
-                        HStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundStyle(.white.opacity(0.7))
-                            TextField("Channel name", text: $channels.query, prompt: Text.familyPrompt("Channel name"))
-                                .autocorrectionDisabled()
-                                .submitLabel(.search)
-                                .focused($typing, equals: .search)
-                            if channels.searching {
-                                ProgressView().tint(.white)
-                            }
-                        }
-                        .familyField()
-                        if let error = channels.searchError {
-                            NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
-                        }
-                        ForEach(channels.results) { entry in
-                            ChannelResultRow(entry: entry, asked: channels.hasAsked(entry)) {
-                                picked = entry
-                            }
-                        }
-                        if !channels.resultsFor.isEmpty, channels.results.isEmpty, !channels.searching {
-                            Text("That isn't in the list. You can still ask for it by name below.")
-                                .font(.callout)
-                                .foregroundStyle(.white.opacity(0.7))
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Can't find it? Ask by name")
-                            .font(.title3.bold())
-                        TextField("For example: BBC One", text: $byName, prompt: Text.familyPrompt("For example: BBC One"))
-                            .focused($typing, equals: .name)
-                            .familyField()
-                        TextField("A note for Paul", text: $note, prompt: Text.familyPrompt("A note for Paul (if you like)"), axis: .vertical)
-                            .lineLimit(2...4)
-                            .focused($typing, equals: .note)
-                            .familyField()
-                        Button {
-                            Task {
-                                if await channels.ask(name: byName, note: note, app) {
-                                    byName = ""
-                                    note = ""
-                                }
-                            }
-                        } label: {
-                            if channels.working {
-                                ProgressView().tint(Theme.navy)
-                            } else {
-                                Text("Ask Paul for it")
-                            }
-                        }
-                        .buttonStyle(.big)
-                        .disabled(byName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || channels.working)
-                    }
+                VStack(alignment: .leading, spacing: 30) {
+                    searchPart
+                    namePart
                     if !channels.requests.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Your channel requests")
-                                .font(.title3.bold())
-                            ForEach(channels.open + channels.answered) { request in
+                        LookSection("You asked for") {
+                            RowsCard(channels.open + channels.answered) { request in
                                 FamilyChannelRow(request: request) {
                                     Task { await channels.withdraw(request, app) }
                                 }
-                                .familyCard(padding: 14)
                             }
                         }
                     }
                 }
                 .padding(20)
-                .readableWidth(680)
+                .readableWidth(640)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(NavyBackground())
+            .background(Paper())
             .navigationTitle("Ask for a channel")
             .navigationBarTitleDisplayMode(.inline)
-            .familyCloseButton(dismiss)
-            .familyBar()
+            .closeButton(dismiss)
             .toolbar {
                 // Return adds a line in the note, so the keyboard needs its own way out.
                 ToolbarItemGroup(placement: .keyboard) {
@@ -301,8 +277,6 @@ struct ChannelsView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
         .outcomeToast(channels.outcome)
         .task { await channels.refresh(app) }
         .task(id: channels.query) {
@@ -315,6 +289,56 @@ struct ChannelsView: View {
                 .presentationDetents([.medium, .large])
         }
     }
+
+    @ViewBuilder private var searchPart: some View {
+        @Bindable var channels = channels
+        LookSection("Which channel?") {
+            LookSearchField("Channel name", text: $channels.query, searching: channels.searching)
+                .focused($typing, equals: .search)
+            if let error = channels.searchError {
+                LookNotice(error.familyMessage, symbol: error.familySymbol)
+            }
+            if !channels.results.isEmpty {
+                RowsCard(channels.results) { entry in
+                    ChannelResultRow(entry: entry, asked: channels.hasAsked(entry)) {
+                        picked = entry
+                    }
+                }
+            } else if !channels.resultsFor.isEmpty, !channels.searching {
+                Text("That isn't in the list. You can still ask for it by name below.")
+                    .font(.callout)
+                    .foregroundStyle(Look.quiet)
+            }
+        }
+    }
+
+    private var namePart: some View {
+        LookSection("Can't find it?") {
+            TextField("Channel name", text: $byName, prompt: Text("For example: BBC One"))
+                .focused($typing, equals: .name)
+                .lookField()
+            TextField("A note for Paul", text: $note, prompt: Text("A note for Paul (if you like)"), axis: .vertical)
+                .lineLimit(2...4)
+                .focused($typing, equals: .note)
+                .lookField()
+            Button {
+                Task {
+                    if await channels.ask(name: byName, note: note, app) {
+                        byName = ""
+                        note = ""
+                    }
+                }
+            } label: {
+                if channels.working {
+                    ProgressView()
+                } else {
+                    Text("Ask Paul for it")
+                }
+            }
+            .buttonStyle(.main)
+            .disabled(byName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || channels.working)
+        }
+    }
 }
 
 private struct ChannelResultRow: View {
@@ -324,33 +348,30 @@ private struct ChannelResultRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name)
                     .font(.headline)
                 if entry.onJellyfin {
-                    Text("Already on Paul's TV")
-                        .font(.callout)
-                        .foregroundStyle(Theme.mint)
+                    Text("Already here")
+                        .font(.footnote)
+                        .foregroundStyle(Look.good)
                 } else if let group = entry.group {
                     Text(group)
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             Spacer(minLength: 0)
             if asked {
                 Text("Asked")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Theme.gold)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Look.quiet)
             } else if !entry.onJellyfin {
                 Button("Ask", action: onAsk)
-                    .font(.headline)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(Theme.bright)
+                    .buttonStyle(.quietSmall)
+                    .accessibilityLabel("Ask for \(entry.name)")
             }
         }
-        .familyCard(padding: 14)
     }
 }
 
@@ -374,13 +395,13 @@ private struct AskChannelSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Ask Paul for \(entry.name)?")
-                        .font(.title2.bold())
-                    TextField("A note for Paul", text: $note, prompt: Text.familyPrompt("A note for Paul (if you like)"), axis: .vertical)
+                        .font(.look(.title2))
+                    TextField("A note for Paul", text: $note, prompt: Text("A note for Paul (if you like)"), axis: .vertical)
                         .lineLimit(2...4)
-                        .familyField()
+                        .lookField()
                     // Here, not in a toast the sheet would cover.
                     if let problem {
-                        NoticeBanner(text: problem, symbol: "exclamationmark.circle")
+                        LookNotice(problem, symbol: "exclamationmark.circle")
                     }
                     Button {
                         Task {
@@ -394,22 +415,20 @@ private struct AskChannelSheet: View {
                         }
                     } label: {
                         if channels.working {
-                            ProgressView().tint(Theme.navy)
+                            ProgressView()
                         } else {
                             Text("Ask Paul")
                         }
                     }
-                    .buttonStyle(.big)
+                    .buttonStyle(.main)
                     .disabled(channels.working)
                 }
-                .padding(24)
+                .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(NavyBackground())
-            .familyCloseButton(dismiss)
+            .background(Paper())
+            .closeButton(dismiss)
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 }
 
@@ -429,7 +448,7 @@ struct HelpView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 20) {
                     switch help.phase {
                     case .choosing:
                         choosing
@@ -439,24 +458,23 @@ struct HelpView: View {
                         answer(message, fixed: fixed)
                     }
                     if let trouble = help.trouble {
-                        NoticeBanner(text: trouble, symbol: "exclamationmark.circle")
+                        LookNotice(trouble, symbol: "exclamationmark.circle")
                         if help.phase == .checking {
                             // Lost track of the check: a way out besides closing.
                             Button("Start over") { help.reset() }
-                                .buttonStyle(.bigQuiet)
+                                .buttonStyle(.quiet)
                         }
                     }
                 }
                 .padding(20)
-                .readableWidth(640)
+                .readableWidth(600)
                 .animation(.spring(duration: 0.4), value: help.phase)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(NavyBackground())
-            .navigationTitle("Live TV help")
+            .background(Paper())
+            .navigationTitle("Live TV acting up?")
             .navigationBarTitleDisplayMode(.inline)
-            .familyCloseButton(dismiss)
-            .familyBar()
+            .closeButton(dismiss)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -465,8 +483,6 @@ struct HelpView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
         // A check that's still running (the sheet was closed) picks up again.
         .task { await help.follow(app) }
         .sensoryFeedback(trigger: help.phase) { _, new in
@@ -478,65 +494,66 @@ struct HelpView: View {
     @ViewBuilder private var choosing: some View {
         @Bindable var help = help
         Text("What's going on?")
-            .font(.title.bold())
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-            ForEach(LiveTVProblem.allCases) { problem in
-                Button {
-                    help.problem = problem
-                } label: {
-                    VStack(spacing: 10) {
-                        Image(systemName: problem.symbol)
-                            .font(.system(size: 30))
+            .font(.look(.title))
+        RowsCard(LiveTVProblem.allCases) { problem in
+            Button {
+                help.problem = problem
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: problem.symbol)
+                        .foregroundStyle(Look.accent)
+                        .frame(width: 30)
+                        .accessibilityHidden(true)
+                    Text(problem.label)
+                        .font(.headline)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    if help.problem == problem {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Look.accent)
                             .accessibilityHidden(true)
-                        Text(problem.label)
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 104)
-                    .foregroundStyle(help.problem == problem ? Theme.navy : .white)
-                    .background(help.problem == problem ? Color.white : Theme.card,
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.cardStroke))
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(help.problem == problem ? .isSelected : [])
+                .frame(minHeight: 34)
             }
+            .buttonStyle(.press)
+            .accessibilityAddTraits(help.problem == problem ? .isSelected : [])
         }
         TextField("Anything else?", text: $help.note,
-                  prompt: Text.familyPrompt("Anything else? For example: which channel"), axis: .vertical)
+                  prompt: Text("Anything else? For example: which channel"), axis: .vertical)
             .lineLimit(2...4)
             .focused($writingNote)
-            .familyField()
-        Button {
+            .lookField()
+        Button("Check it") {
             Task { await help.start(app) }
-        } label: {
-            Label("Check it", systemImage: "stethoscope")
         }
-        .buttonStyle(.big)
+        .buttonStyle(.main)
         .disabled(help.problem == nil)
         Text("Paul's helper looks at the server, and may fix it right away. It takes about a minute.")
             .font(.callout)
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(Look.quiet)
     }
 
     private func answer(_ message: String, fixed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: fixed ? "wand.and.stars" : "checkmark.bubble.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(fixed ? Theme.mint : Theme.sky)
+            Image(systemName: fixed ? "checkmark.circle.fill" : "text.bubble.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(fixed ? Look.good : Look.accent)
                 .symbolEffect(.bounce, value: message)
+                .accessibilityHidden(true)
             Text(message)
-                .font(.title2.weight(.semibold))
+                .font(.look(.title2, .semibold))
                 .fixedSize(horizontal: false, vertical: true)
             Button("Done") { dismiss() }
-                .buttonStyle(.big)
+                .buttonStyle(.main)
             Button("Something else is wrong") { help.reset() }
-                .buttonStyle(.bigQuiet)
+                .buttonStyle(.quiet)
         }
     }
 }
 
-/// A calm "checking" screen: a pulsing TV and what the helper is doing.
+/// A calm "checking" screen: the night sky, and what the helper is doing.
 private struct CheckingView: View {
     /// When the check began, so reopening carries on where it was.
     let started: Date
@@ -550,25 +567,25 @@ private struct CheckingView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "tv.and.mediabox.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Theme.sky)
-                .symbolEffect(.pulse, options: .repeating)
-                .padding(.top, 30)
+        NightCard {
+            ProgressView()
+                .controlSize(.large)
+                .tint(Look.cream)
+                .padding(.bottom, 20)
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 let step = min(max(Int(timeline.date.timeIntervalSince(started) / 12), 0), Self.steps.count - 1)
                 Text(Self.steps[step])
-                    .font(.title2.weight(.semibold))
+                    .font(.look(.title2))
+                    .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
                     .animation(.easeInOut, value: step)
             }
+            .padding(.top, 30)
             Text("This takes about a minute. You can close this; the answer will be here.")
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.7))
-                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 50)
         }
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }

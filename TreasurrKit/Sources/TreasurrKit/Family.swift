@@ -226,8 +226,8 @@ public struct FamilyStatus: Codable, Sendable, Hashable {
         switch stage {
         case .none: "It isn't on Paul's TV yet."
         case .waiting: "You asked for this. Paul will take a look soon."
-        case .approved, .unknown: "It's coming. Your Library says when it's ready to watch."
-        case .downloading: "It's downloading now. Your Library says when it's ready to watch."
+        case .approved, .unknown: "It's coming. Home says when it's ready to watch."
+        case .downloading: "It's downloading now. Home says when it's ready to watch."
         case .partial: "Some of it is ready to watch on Paul's TV. Open Jellyfin on your TV."
         case .ready: "Ready to watch on Paul's TV. Open Jellyfin on your TV."
         case .declined: "Paul said no to this one this time."

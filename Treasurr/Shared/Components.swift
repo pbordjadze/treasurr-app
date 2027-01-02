@@ -1,42 +1,190 @@
 import SwiftUI
 
-/// The rounded card every home and stats section sits in.
+/// A screen's own page: cards down the middle, on paper.
+struct Page<Content: View>: View {
+    let spacing: CGFloat
+    let content: Content
+
+    @Environment(AppModel.self) private var app
+
+    init(spacing: CGFloat = 28, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) {
+                if app.needsRepair { RepairBanner() }
+                content
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .readableWidth(900)
+        }
+        .background(Paper())
+    }
+}
+
+/// A card with a serif title, for charts and numbers.
 struct Card<Content: View>: View {
     let title: String?
-    let systemImage: String?
     let stale: Bool
     let content: Content
 
-    init(
-        _ title: String? = nil, systemImage: String? = nil, stale: Bool = false,
-        @ViewBuilder content: () -> Content
-    ) {
+    init(_ title: String? = nil, stale: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.systemImage = systemImage
         self.stale = stale
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             // Cards without a title still say when they're out of date.
             if title != nil || stale {
-                HStack {
-                    if let title, let systemImage {
-                        Label(title, systemImage: systemImage)
-                    } else if let title {
+                HStack(alignment: .firstTextBaseline) {
+                    if let title {
                         Text(title)
+                            .font(.look(.title3))
+                            .accessibilityAddTraits(.isHeader)
                     }
-                    Spacer()
+                    Spacer(minLength: 0)
                     if stale { StaleBadge() }
                 }
-                .font(.headline)
             }
             content
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .lookCard()
+    }
+}
+
+/// A row that leads somewhere: a symbol, words, and a chevron.
+struct LinkLabel: View {
+    let title: String
+    let symbol: String
+    let detail: String?
+
+    init(_ title: String, symbol: String, detail: String? = nil) {
+        self.title = title
+        self.symbol = symbol
+        self.detail = detail
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .foregroundStyle(Look.accent)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            Text(title)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if let detail {
+                Text(detail).foregroundStyle(Look.quiet)
+            }
+            Chevron()
+        }
+        .frame(minHeight: 32)
+    }
+}
+
+struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A title's page: its picture melting into the paper, its name over the foot
+/// of it, then what to do and what to know.
+struct TitleScreen<Content: View>: View {
+    let title: String
+    let facts: String
+    let wide: String?
+    let poster: String?
+    let content: Content
+
+    init(title: String, facts: String, wide: String? = nil, poster: String?, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.facts = facts
+        self.wide = wide
+        self.poster = poster
+        self.content = content()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                TitleHero(title: title, facts: facts)
+                content
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .readableWidth(720)
+            .background(alignment: .top) {
+                TitlePicture(wide: wide, poster: poster, showsPoster: true)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(Paper())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// A card that opens another page.
+struct LinkCard<Destination: View>: View {
+    let title: String
+    let symbol: String
+    let detail: String?
+    let destination: () -> Destination
+
+    init(_ title: String, symbol: String, detail: String? = nil, @ViewBuilder destination: @escaping () -> Destination) {
+        self.title = title
+        self.symbol = symbol
+        self.detail = detail
+        self.destination = destination
+    }
+
+    var body: some View {
+        NavigationLink {
+            destination()
+        } label: {
+            LinkLabel(title, symbol: symbol, detail: detail).lookCard(14)
+        }
+        .buttonStyle(.press)
+    }
+}
+
+/// Details most visits don't need, folded away.
+struct DetailsCard<Content: View>: View {
+    let content: Content
+    @State private var open = false
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 12) { content }
+                .font(.subheadline)
+                .padding(.top, 12)
+        } label: {
+            Text("Details").font(.look(.title3)).foregroundStyle(Color.primary)
+        }
+        .tint(Look.accent)
+        .lookCard()
+    }
+}
+
+/// Nothing yet, while it loads.
+struct LoadingPage: View {
+    var body: some View {
+        ProgressView().frame(maxWidth: .infinity, minHeight: 200)
     }
 }
 
@@ -45,11 +193,8 @@ struct Card<Content: View>: View {
 struct StaleBadge: View {
     var body: some View {
         Label("Out of date", systemImage: "clock.arrow.circlepath")
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.orange)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.orange.opacity(0.12), in: Capsule())
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Look.warn)
     }
 }
 
@@ -57,24 +202,17 @@ struct StaleBadge: View {
 struct StatTile: View {
     let value: String
     let label: String
-    var systemImage: String?
-    var tint: Color = .accentColor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.subheadline)
-                    .foregroundStyle(tint)
-            }
             Text(value)
-                .font(.system(.title2, design: .rounded).weight(.bold))
+                .font(.look(.title2))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
             Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,8 +237,8 @@ struct UpdatedFooter: View {
                 Text("Some sections are out of date; showing the last good data.")
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .font(.footnote)
+        .foregroundStyle(Look.quiet)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
@@ -117,9 +255,9 @@ struct RepairBanner: View {
                 .font(.subheadline.weight(.semibold))
             Text("Make a new code on the server with `treasurr-api pair`, then pair again.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
             Button("Pair again") { app.forget() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.mainSmall)
         }
     }
 }

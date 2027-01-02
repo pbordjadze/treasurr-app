@@ -40,10 +40,9 @@ struct TitlePage: View {
     var body: some View {
         page
             .ignoresSafeArea(edges: .top)
-            .background(NavyBackground())
+            .background(Paper())
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .familyBar()
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 await model.follow(app)
@@ -70,40 +69,29 @@ struct TitlePage: View {
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                artwork
-                VStack(alignment: .leading, spacing: 18) {
-                    heading
-                    watch
-                    status
-                    action
-                    leaving
-                    send
-                    notForMe
-                    notes
-                    about
-                    seasons
-                    moreLikeThis
+            VStack(alignment: .leading, spacing: 20) {
+                TitleHero(title: model.detail?.title ?? title.title, facts: model.detail?.facts ?? fallbackFacts)
+                // Up here, where it's seen, not under the overview.
+                if let error = model.error, model.detail == nil {
+                    LookNotice(error.familyMessage, symbol: error.familySymbol)
                 }
-                .animation(.spring(duration: 0.4), value: model.status.stage)
-                .padding(20)
-                .readableWidth(680)
+                watch
+                action
+                status
+                leaving
+                smallButtons
+                notes
+                about
+                seasons
+                moreLikeThis
             }
-        }
-    }
-
-    @ViewBuilder private var heading: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(model.detail?.title ?? title.title)
-                .font(.largeTitle.bold())
-                .fixedSize(horizontal: false, vertical: true)
-            Text(model.detail?.facts ?? fallbackFacts)
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.7))
-        }
-        // Up here, where it's seen, not under the overview.
-        if let error = model.error, model.detail == nil {
-            NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
+            .animation(.spring(duration: 0.4), value: model.status.stage)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .readableWidth(720)
+            .background(alignment: .top) {
+                TitlePicture(wide: model.detail?.backdropURL, poster: model.detail?.posterURL ?? title.posterURL)
+            }
         }
     }
 
@@ -115,28 +103,30 @@ struct TitlePage: View {
     /// The big button, for what's here.
     @ViewBuilder private var watch: some View {
         if model.status.isReady, let video = toWatch.video {
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 Button {
                     Task { await play.play(video, app) }
                 } label: {
                     Label(video.watchLabel, systemImage: "play.fill")
                 }
-                .buttonStyle(.big)
+                .buttonStyle(.main)
                 if video.started {
-                    if let progress = video.progress {
-                        ProgressLine(value: progress, tint: Theme.bright)
-                            .accessibilityHidden(true)
-                    }
-                    HStack {
+                    HStack(spacing: 14) {
+                        if let progress = video.progress {
+                            ProgressLine(value: progress)
+                                .frame(maxWidth: 110)
+                                .accessibilityHidden(true)
+                        }
                         Text(video.length ?? "")
-                            .foregroundStyle(.white.opacity(0.7))
-                        Spacer()
+                            .foregroundStyle(Look.quiet)
+                        Spacer(minLength: 0)
                         Button("Start over") {
                             Task { await play.play(video, fromStart: true, app) }
                         }
-                        .font(.body.weight(.semibold))
+                        .fontWeight(.semibold)
                         .frame(minHeight: 44)
                     }
+                    .font(.subheadline)
                 }
             }
         }
@@ -161,66 +151,56 @@ struct TitlePage: View {
                 if let problem = share.problem, problem.id == item.id {
                     Text(problem.text)
                         .font(.callout)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(Look.quiet)
                 }
             }
-            .familyCard(padding: 14)
+            .lookCard(14)
         }
     }
 
-    @ViewBuilder private var send: some View {
-        if named, !share.friends.isEmpty {
-            Button {
-                sending = true
-            } label: {
-                Label("Send to someone", systemImage: "paperplane")
+    /// The small things: send it on, or never suggest it again.
+    @ViewBuilder private var smallButtons: some View {
+        let send = named && !share.friends.isEmpty
+        let not = named && suggest.has(title) && [.none, .ready, .partial].contains(model.status.stage)
+        if send || not {
+            HStack(alignment: .top, spacing: 8) {
+                if send {
+                    RoundButton("Send to someone", symbol: "paperplane") { sending = true }
+                }
+                if not {
+                    RoundButton("Not for me", symbol: "hand.thumbsdown") {
+                        Task { await suggest.notForMe(model.detail?.asTitle ?? title, app) }
+                        dismiss()
+                    }
+                }
             }
-            .buttonStyle(.bigQuiet)
-        }
-    }
-
-    /// On something suggested: never again, and back to the rest.
-    @ViewBuilder private var notForMe: some View {
-        if named, suggest.has(title), [.none, .ready, .partial].contains(model.status.stage) {
-            Button {
-                Task { await suggest.notForMe(model.detail?.asTitle ?? title, app) }
-                dismiss()
-            } label: {
-                Label("Not for me", systemImage: "hand.thumbsdown")
-            }
-            .buttonStyle(.bigQuiet)
         }
     }
 
     @ViewBuilder private var moreLikeThis: some View {
         if !similar.titles.isEmpty {
-            PosterShelf(title: "More like this", symbol: "sparkles", titles: similar.titles, onOpen: onOpen)
-                // The shelf has the page's margins itself.
-                .padding(.horizontal, -20)
-                .padding(.top, 6)
+            PosterShelf(title: "More like this", titles: similar.titles, onOpen: onOpen)
+                .padding(.top, 8)
         }
     }
 
     @ViewBuilder private var notes: some View {
         if let problem = model.problem {
-            NoticeBanner(text: problem, symbol: "info.circle")
+            LookNotice(problem, symbol: "info.circle")
         }
         if let reason = model.detail?.reason {
-            NoticeBanner(text: reason, symbol: "clock")
+            LookNotice(reason, symbol: "clock")
         }
     }
 
     @ViewBuilder private var about: some View {
         if let overview = model.detail?.overview ?? title.overview, !overview.isEmpty {
-            Text(overview)
-                .font(.body)
-                .foregroundStyle(.white.opacity(0.85))
-                .lineSpacing(3)
+            Text(overview).lineSpacing(3)
         }
         if let genres = model.detail?.genres, !genres.isEmpty {
             Text(genres.joined(separator: " · "))
-                .font(.callout)
-                .foregroundStyle(.white.opacity(0.6))
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
         }
     }
 
@@ -244,84 +224,58 @@ struct TitlePage: View {
     private var stepsNote: String {
         if model.status.stage == .waiting { return "Paul gets to say yes first. This page follows along by itself." }
         if let why = model.detail?.why, why == .notOut || why == .inCinemas {
-            return "It arrives by itself once it's out. Your Library says when it's ready."
+            return "It arrives by itself once it's out. Home says when it's ready."
         }
-        return "Stay here and you'll see it arrive. Or go, and your Library says when it's ready."
+        return "Stay here and you'll see it arrive. Or go, and Home says when it's ready."
     }
 
     private var fallbackFacts: String {
         [title.year, title.kind.label].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// The wide picture with the poster over its corner. Until the wide one
-    /// loads (or when there isn't one), the poster stands in, softened, so
-    /// nothing moves when it arrives.
-    private var artwork: some View {
-        let poster = model.detail?.posterURL ?? title.posterURL
-        return ZStack(alignment: .bottomLeading) {
-            Color.clear
-                .frame(height: 280)
-                .frame(maxWidth: .infinity)
-                .overlay {
-                    if let backdrop = model.detail?.backdropURL {
-                        PosterImage(path: backdrop, symbol: "photo")
-                            .transition(.opacity)
-                    } else {
-                        PosterImage(path: poster, symbol: "photo")
-                            .blur(radius: 28, opaque: true)
-                            .opacity(0.6)
-                    }
-                }
-                .clipped()
-                .overlay {
-                    LinearGradient(colors: [.clear, Theme.navy.opacity(0.6), Theme.navy], startPoint: .top, endPoint: .bottom)
-                }
-                .animation(.easeOut(duration: 0.3), value: model.detail?.backdropURL)
-            FamilyPoster(path: poster, kind: title.kind, width: 96)
-                .shadow(color: .black.opacity(0.5), radius: 10, y: 6)
-                .padding(.leading, 20)
-                .offset(y: 28)
-        }
-        .padding(.bottom, 28)
-        .accessibilityHidden(true)
-    }
-
-    /// Here: how to watch it. On its way: how far along it is.
+    /// On its way: how far along it is. Here: how to watch it on the TV.
     @ViewBuilder private var status: some View {
         let current = model.status
         if !model.steps.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(model.steps) { StepRow(step: $0) }
+                HStack(spacing: 14) {
+                    if current.stage == .downloading, let progress = current.progress {
+                        LookRing(progress)
+                    }
+                    Text(model.steps.first { $0.state == .now }?.title ?? current.label)
+                        .font(.look(.title3))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                StepsLine(steps: model.steps)
                 Text(stepsNote)
                     .font(.callout)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(Look.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .familyCard()
+            .lookCard()
         } else if current.stage != .none {
-            VStack(alignment: .leading, spacing: 10) {
-                StatusPill(status: current, large: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Label(current.label, systemImage: current.isReady ? "checkmark.circle.fill" : current.symbol)
+                    .font(.headline)
+                    .foregroundStyle(current.isReady ? Look.good : current.color)
                 Text(current.isReady && toWatch.video != nil ? "Watch it here, or in Jellyfin on your TV." : current.explanation)
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
                 if title.kind == .tv, current.isReady {
                     // The box's next-season job (next_season.py).
-                    Label("New seasons of shows you've watched come by themselves when they come out. No need to ask.",
-                          systemImage: "sparkles")
-                        .font(.callout)
-                        .foregroundStyle(Theme.sky)
+                    Text("New seasons of shows you've watched come by themselves.")
+                        .foregroundStyle(Look.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .familyCard()
+            .font(.callout)
+            .lookCard()
         }
     }
 
     @ViewBuilder private var action: some View {
         switch model.action(me) {
         case .ask(let label):
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Button {
                     if title.kind == .tv, model.seasons.count != 1 {
                         choosingSeasons = true
@@ -332,27 +286,28 @@ struct TitlePage: View {
                     // A spinner while it's being asked for, or while the
                     // details load (the button waits for them).
                     if model.asking != nil || waiting {
-                        ProgressView().tint(Theme.navy)
+                        ProgressView()
                     } else {
                         Label(label, systemImage: "plus")
                     }
                 }
-                .buttonStyle(.big)
+                // One purple button: Watch, when there's something to watch.
+                .buttonStyle(model.status.isReady && toWatch.video != nil ? LookButtonStyle.quiet : .main)
                 .disabled(model.asking != nil || model.detail == nil)
                 if let left = me?.limits?.sentence(for: title.kind) {
                     Text(left)
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.65))
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                         .frame(maxWidth: .infinity)
                 }
             }
         case .limit(let sentence):
-            NoticeBanner(text: sentence, symbol: "hourglass")
+            LookNotice(sentence, symbol: "hourglass")
         case .notSetUp:
-            NoticeBanner(text: "Paul still needs to finish setting you up before you can ask for things. Let him know!",
-                         symbol: "person.badge.clock")
+            LookNotice("Paul still needs to finish setting you up before you can ask for things. Let him know!",
+                       symbol: "person.badge.clock")
         case .pickSeason:
-            NoticeBanner(text: "Some seasons are missing. Pick one below.", symbol: "arrow.down.circle")
+            LookNotice("Some seasons are missing. Pick one below.", symbol: "arrow.down.circle")
         case .none:
             EmptyView()
         }
@@ -362,15 +317,14 @@ struct TitlePage: View {
 
     @ViewBuilder private var seasons: some View {
         if !model.seasons.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                FamilySectionTitle(text: "Seasons", symbol: "rectangle.stack.fill")
-                ForEach(model.seasons) { seasonCard($0) }
+            LookSection("Seasons") {
+                RowsCard(model.seasons) { seasonRow($0) }
             }
-            .padding(.top, 6)
+            .padding(.top, 8)
         }
     }
 
-    private func seasonCard(_ season: FamilySeason) -> some View {
+    private func seasonRow(_ season: FamilySeason) -> some View {
         let opens = season.ready > 0 && toWatch.video != nil
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
@@ -381,13 +335,14 @@ struct TitlePage: View {
                         HStack {
                             seasonWords(season)
                             Spacer(minLength: 0)
-                            Image(systemName: toWatch.open == season.number ? "chevron.up" : "chevron.down")
-                                .foregroundStyle(.white.opacity(0.7))
+                            Image(systemName: "chevron.down")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Look.quiet)
+                                .rotationEffect(.degrees(toWatch.open == season.number ? 180 : 0))
                                 .accessibilityHidden(true)
                         }
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityHint(toWatch.open == season.number ? "Hides its episodes" : "Shows its episodes")
                 } else {
                     seasonWords(season)
@@ -397,36 +352,35 @@ struct TitlePage: View {
                     seasonButton(season)
                 }
             }
+            .frame(minHeight: 44)
             if opens, toWatch.open == season.number { episodes(season.number) }
         }
-        .familyCard(padding: 14)
         .accessibilityElement(children: .contain)
     }
 
     private func seasonWords(_ season: FamilySeason) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(season.name)
-                .font(.headline)
+                .font(.look(.headline))
             Text(season.facts)
-                .font(.callout)
-                .foregroundStyle(season.canAsk ? .white.opacity(0.65) : season.status.wordColor)
+                .font(.footnote)
+                .foregroundStyle(season.canAsk ? Look.quiet : season.status.color)
         }
+        .multilineTextAlignment(.leading)
     }
 
     @ViewBuilder private func episodes(_ season: Int) -> some View {
         if let list = toWatch.episodes[season] {
             ForEach(list) { video in
-                Divider().overlay(.white.opacity(0.15))
+                Divider()
                 FamilyEpisodeRow(video: video) { Task { await play.play(video, app) } }
             }
         } else if let problem = toWatch.problem {
             Text(problem)
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Look.quiet)
         } else {
-            ProgressView()
-                .tint(.white)
-                .frame(maxWidth: .infinity, minHeight: 60)
+            ProgressView().frame(maxWidth: .infinity, minHeight: 60)
         }
     }
 
@@ -434,20 +388,14 @@ struct TitlePage: View {
         Button {
             ask(.number(season.number))
         } label: {
-            Group {
-                if model.asking == .number(season.number) {
-                    ProgressView().tint(Theme.navy)
-                } else {
-                    Text("Request")
-                }
+            if model.asking == .number(season.number) {
+                ProgressView()
+            } else {
+                Text("Request")
             }
-            .font(.headline)
-            .foregroundStyle(Theme.navy)
-            .padding(.horizontal, 16)
-            .frame(minWidth: 96, minHeight: 46)
-            .background(.white, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.quietSmall)
+        .fixedSize()
         .disabled(model.asking != nil)
         .accessibilityLabel("Request \(season.name)")
     }
@@ -464,39 +412,37 @@ struct TitlePage: View {
     }
 }
 
-/// One step on the way: a check when it's done, a ring while it isn't.
-private struct StepRow: View {
-    let step: FamilyTitleModel.Step
+/// Asked, arriving, ready: three dots on a line, filled as it goes.
+private struct StepsLine: View {
+    let steps: [FamilyTitleModel.Step]
 
-    init(step: FamilyTitleModel.Step) {
-        self.step = step
+    init(steps: [FamilyTitleModel.Step]) {
+        self.steps = steps
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: look.symbol)
-                .font(.title2)
-                .foregroundStyle(look.color)
-                .symbolEffect(.pulse, isActive: step.state == .now)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(step.title)
-                    .font(.headline)
-                    .foregroundStyle(step.state == .later ? .white.opacity(0.5) : .white)
-                if let progress = step.progress {
-                    ProgressLine(value: progress, tint: Theme.bright)
+        HStack(spacing: 6) {
+            ForEach(steps) { step in
+                if step.id != steps.first?.id {
+                    Capsule()
+                        .fill(step.state == .later ? Look.fill : Look.accent)
+                        .frame(height: 3)
                 }
+                Image(systemName: look(step).symbol)
+                    .font(.title3)
+                    .foregroundStyle(step.state == .later ? Color.primary.opacity(0.3) : Look.accent)
+                    .symbolEffect(.pulse, isActive: step.state == .now)
+                    .accessibilityLabel(step.title)
+                    .accessibilityValue(look(step).word)
             }
-            .padding(.top, 3)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(look.word)
     }
 
-    private var look: (symbol: String, color: Color, word: String) {
+    private func look(_ step: FamilyTitleModel.Step) -> (symbol: String, word: String) {
         switch step.state {
-        case .done: ("checkmark.circle.fill", Theme.mint, "Done")
-        case .now: ("circle.dotted", Theme.sky, "Now")
-        case .later: ("circle", Color.white.opacity(0.35), "Later")
+        case .done: ("checkmark.circle.fill", "Done")
+        case .now: ("circle.inset.filled", "Now")
+        case .later: ("circle", "Later")
         }
     }
 }

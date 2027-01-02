@@ -25,8 +25,7 @@ struct PlayView: View {
             .statusBarHidden(wide)
             .persistentSystemOverlays(wide ? .hidden : .automatic)
             .preferredColorScheme(.dark)
-            .fontDesign(.rounded)
-            .tint(Theme.sky)
+            .tint(Look.accent)
             .onAppear(perform: appeared)
             .onDisappear {
                 // The player's own full screen may cover this too: still watching.
@@ -63,7 +62,7 @@ struct PlayView: View {
             if wide {
                 Color.black.ignoresSafeArea()
             } else {
-                NavyBackground()
+                Paper()
             }
         }
     }
@@ -98,17 +97,17 @@ struct PlayView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.video?.title ?? "")
-                    .font(.title3.bold())
+                    .font(.look(.title3))
                     .lineLimit(1)
                 if let place = model.video?.place {
                     Text([place, model.video?.name].compactMap { $0 }.joined(separator: " · "))
                         .font(.callout)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Look.quiet)
                         .lineLimit(1)
                 }
             }
             Spacer()
-            FamilyCloseButton(action: close)
+            CloseButton(action: close)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.horizontal, 20)
@@ -173,16 +172,13 @@ struct PlayView: View {
                 .multilineTextAlignment(.center)
             HStack(spacing: 12) {
                 Button(button) { Task { await act() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.blue)
+                    .buttonStyle(.creamSmall)
                 // On its side there's no other way out.
                 if button != "Close", wide || model.phase == .finished {
                     Button("Close", action: close)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.veilSmall)
                 }
             }
-            .font(.headline)
-            .controlSize(.large)
         }
     }
 
@@ -196,9 +192,9 @@ struct PlayView: View {
                     buttons
                     choices
                 }
-                if let note = model.note { NoticeBanner(text: note, symbol: "info.circle") }
+                if let note = model.note { LookNotice(note, symbol: "info.circle") }
                 if model.subtitlesComing {
-                    NoticeBanner(text: "Getting the subtitles ready. The first time takes a few minutes, then they show up by themselves.", symbol: "captions.bubble")
+                    LookNotice("Getting the subtitles ready. The first time takes a few minutes, then they show up by themselves.", symbol: "captions.bubble")
                 }
                 if let next = model.next, model.stream != nil {
                     Button {
@@ -206,12 +202,12 @@ struct PlayView: View {
                     } label: {
                         Label("Next episode", systemImage: "forward.end.fill")
                     }
-                    .buttonStyle(.bigQuiet)
+                    .buttonStyle(.quiet)
                     .accessibilityHint([next.place, next.name].compactMap { $0 }.joined(separator: ", "))
                 }
                 if let about = model.video?.about, !about.isEmpty {
                     Text(about)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(Look.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -235,7 +231,7 @@ struct PlayView: View {
                 Text("\(Self.clock(max(film.length - (dragged ?? film.place), 0))) left")
             }
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(Look.quiet)
             .accessibilityHidden(true)
         }
     }
@@ -250,18 +246,17 @@ struct PlayView: View {
             Button { film.toggle() } label: {
                 Group {
                     if film.waiting, !film.paused {
-                        ProgressView().controlSize(.large).tint(Theme.navy)
+                        ProgressView().controlSize(.large).tint(.white)
                     } else {
                         Image(systemName: film.paused ? "play.fill" : "pause.fill")
                             .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(Theme.navy)
+                            .foregroundStyle(.white)
                     }
                 }
                 .frame(width: 84, height: 84)
-                .background(.white, in: Circle())
-                .contentShape(Circle())
+                .background(Look.plum, in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(film.paused ? "Play" : "Pause")
             round("goforward.30", size: 64, "Ahead 30 seconds") { film.skip(30) }
         }
@@ -272,10 +267,10 @@ struct PlayView: View {
             Image(systemName: symbol)
                 .font(.system(size: 28, weight: .semibold))
                 .frame(width: size, height: size)
-                .background(.white.opacity(0.12), in: Circle())
+                .background(Look.fill, in: Circle())
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(label)
     }
 
@@ -320,13 +315,13 @@ struct PlayView: View {
                 .font(.headline)
             Text(now)
                 .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Look.quiet)
                 .lineLimit(1)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.primary)
         .frame(maxWidth: .infinity, minHeight: 64)
         .padding(.horizontal, 10)
-        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .background(Look.fill, in: RoundedRectangle(cornerRadius: Look.radius, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

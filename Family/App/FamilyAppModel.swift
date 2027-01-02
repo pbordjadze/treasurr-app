@@ -16,12 +16,12 @@ final class FamilyAppModel {
     var alreadySignedIn = false
 
     enum Tab: Hashable {
-        case library, liveTV
+        case home, liveTV, find
     }
 
     /// The tab that shows. A notification can open one.
-    var tab = Tab.library
-    /// A title a tapped notification is about; the Library opens its page.
+    var tab = Tab.home
+    /// A title a tapped notification is about; Home opens its page.
     var titleToOpen: FamilyTitleRef?
     /// Counts those taps: a sheet in the way closes.
     private(set) var titlesOpened = 0
@@ -86,7 +86,7 @@ final class FamilyAppModel {
         switch note.kind {
         case "livetv": tab = .liveTV
         case "title":
-            tab = .library
+            tab = .home
             titleToOpen = note.ref.flatMap { FamilyTitleRef($0) }
             titlesOpened += 1
         default: break
@@ -122,7 +122,7 @@ final class FamilyAppModel {
     func forget(notice: String?) {
         Keychain.delete(service: Self.service(role), account: Self.keychainAccount)
         account = nil
-        tab = .library
+        tab = .home
         titleToOpen = nil
         self.notice = notice
         UserDefaults.standard.removeObject(forKey: FamilyHomeModel.seenKey)

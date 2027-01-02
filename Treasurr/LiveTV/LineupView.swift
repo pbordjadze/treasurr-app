@@ -17,7 +17,6 @@ struct LineupView: View {
     @State private var people = FamilyPeopleModel()
     @State private var adding = false
     @State private var preview: ChannelPreviewTarget?
-    @State private var removing: LineupRule?
 
     init(model: LiveTVModel, requests: ChannelRequestsModel, replay: ReplayModel) {
         self.model = model
@@ -32,88 +31,49 @@ struct LineupView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if app.needsRepair {
-                    ListRepairBanner()
-                }
+            Page {
                 if let error = model.error, !app.needsRepair {
-                    Section {
-                        ErrorRow(error: error)
-                    }
+                    LookNotice(error.localizedDescription)
                 }
-                // Hidden entirely on a gateway without replays.
-                if !replay.unavailable {
-                    if !replay.recordings.isEmpty {
-                        ReplaySection(model: replay)
-                    } else if let error = replay.error {
-                        // Nothing on the phone, and the read failed: one quiet
-                        // line (being unpaired shows once, in the banner above).
-                        if !error.isUnauthorized {
-                            Section {
-                            } footer: {
-                                Label("Recording now: \(error.localizedDescription)", systemImage: "wifi.exclamationmark")
-                            }
-                        }
-                    } else if replay.loaded {
-                        Section {
-                        } footer: {
-                            Text("Nothing is recording. Recordings show here while they run, so you can watch them from the start.")
-                        }
-                    }
-                }
+                recordings
                 if !holds.unavailable {
                     TakeOverSection(model: holds, people: people, canEdit: canEdit)
                 }
                 LineupApplySection(model: model, canEdit: canEdit)
                 if !model.broken.isEmpty {
-                    Section {
-                        ForEach(model.broken) { rule in
-                            ruleLink(rule)
-                        }
-                    } header: {
-                        Text("Not working")
-                    } footer: {
-                        Text("These pick nothing from the provider's list, usually because the provider renamed the channel. Tap one to pick the new name.")
+                    LookSection("Not working") {
+                        Text("The provider probably renamed these. Tap one to pick its new name.")
+                            .foregroundStyle(Look.quiet)
+                        RowsCard(model.broken) { ruleLink($0) }
                     }
                 }
                 if !requests.open.isEmpty {
-                    Section("Asked for") {
-                        ForEach(requests.open) { request in
+                    LookSection("Asked for") {
+                        RowsCard(requests.open) { request in
                             NavigationLink {
                                 ChannelRequestView(request: request, model: requests)
                             } label: {
-                                ChannelRequestRow(request: request, iconWidth: 32)
+                                HStack {
+                                    ChannelRequestRow(request: request)
+                                    Spacer(minLength: 0)
+                                    Chevron()
+                                }
                             }
+                            .buttonStyle(.press)
                         }
                     }
                 }
                 ForEach(model.sections) { section in
-                    Section(section.name.isEmpty ? "Channels" : section.name) {
-                        ForEach(section.rules) { rule in
-                            ruleLink(rule)
-                        }
+                    LookSection(section.name.isEmpty ? "Channels" : section.name) {
+                        RowsCard(section.rules) { ruleLink($0) }
                     }
                 }
                 if let lineup = model.lineup {
-                    Section {
-                    } footer: {
-                        footer(lineup)
-                    }
+                    footer(lineup)
                 } else if model.unavailable {
-                    // Rows, not an overlay, which covered the sections above.
-                    Section {
-                        ContentUnavailableView(
-                            "Update the gateway", systemImage: "antenna.radiowaves.left.and.right.slash",
-                            description: Text("Managing channels needs a newer treasurr-api on the server."))
-                    }
+                    LookEmpty("Update the gateway", "Managing channels needs a newer treasurr-api on the server.")
                 } else if !model.loaded {
-                    Section {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    }
+                    LoadingPage()
                 }
             }
             .navigationTitle("Live TV")
@@ -135,16 +95,6 @@ struct LineupView: View {
             }
             .sheet(item: $preview) { target in
                 ChannelPreviewSheet(target: target, model: model)
-            }
-            .confirmationDialog(
-                "Remove \(removing?.title ?? "this channel")?", isPresented: removingShown, titleVisibility: .visible,
-                presenting: removing
-            ) { rule in
-                Button("Remove", role: .destructive) {
-                    Task { await model.remove(rule, app) }
-                }
-            } message: { _ in
-                Text("It leaves Jellyfin at the next Apply.")
             }
             .refreshable {
                 await model.refresh(app)
@@ -177,32 +127,31 @@ struct LineupView: View {
         }
     }
 
-    private var removingShown: Binding<Bool> {
-        Binding { removing != nil } set: { if !$0 { removing = nil } }
+    /// Hidden entirely on a gateway without replays.
+    @ViewBuilder private var recordings: some View {
+        if !replay.unavailable {
+            if !replay.recordings.isEmpty {
+                ReplaySection(model: replay)
+            } else if let error = replay.error, !error.isUnauthorized {
+                // Nothing on the phone, and the read failed (being unpaired
+                // shows once, in the banner above).
+                LookNotice("Recording now: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func ruleLink(_ rule: LineupRule) -> some View {
-        NavigationLink {
-            LineupRuleView(rule: rule, model: model)
-        } label: {
-            LineupRuleRow(rule: rule, onJellyfin: rule.previewChannel.map { model.onJellyfin($0.streamId) } ?? false) {
-                if model.canPreview, canEdit, let channel = rule.previewChannel {
-                    ChannelPreviewButton(name: channel.name) {
-                        preview = ChannelPreviewTarget(channel)
-                    }
-                }
+        HStack(spacing: 4) {
+            NavigationLink {
+                LineupRuleView(rule: rule, model: model)
+            } label: {
+                LineupRuleRow(rule: rule, onJellyfin: rule.previewChannel.map { model.onJellyfin($0.streamId) } ?? false)
             }
-        }
-        .swipeActions(edge: .trailing) {
-            if canEdit {
-                // Not role: .destructive, which slides the row away before
-                // the question is answered.
-                Button {
-                    removing = rule
-                } label: {
-                    Label("Remove", systemImage: "trash")
+            .buttonStyle(.press)
+            if model.canPreview, canEdit, let channel = rule.previewChannel {
+                ChannelPreviewButton(name: channel.name) {
+                    preview = ChannelPreviewTarget(channel)
                 }
-                .tint(.red)
             }
         }
         .disabled(model.working.contains(rule.id))
@@ -218,8 +167,8 @@ struct LineupView: View {
                 Text("The provider's channel list isn't on the server, so channels can't be checked or added.")
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .font(.footnote)
+        .foregroundStyle(Look.quiet)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
     }
@@ -233,110 +182,98 @@ private struct LineupApplySection: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let pending = model.pending
         if let state = model.applyState, state.isRunning {
-            Section {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text(state.stepText)
-                        .font(.subheadline)
+            LookSection("Updating Jellyfin") {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(state.stepText)
+                    }
+                    if state.state == .refreshing, let progress = state.progress, progress > 0 {
+                        ProgressLine(value: progress / 100)
+                    }
                 }
-                if state.state == .refreshing, let progress = state.progress, progress > 0 {
-                    ProgressLine(value: progress / 100)
-                }
-            } header: {
-                Text("Updating Jellyfin")
+                .lookCard()
             }
-        } else if pending.changed {
-            Section {
-                ForEach(pending.adds) { channel in
-                    Label {
-                        Text(channel.name)
-                    } icon: {
-                        Image(systemName: "plus.circle.fill").foregroundStyle(.green)
-                    }
-                }
-                ForEach(pending.removes) { channel in
-                    Label {
-                        Text(channel.name)
-                    } icon: {
-                        Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                    }
-                }
-                if pending.adds.isEmpty, pending.removes.isEmpty {
-                    Text("Guide ids or rules changed.")
-                        .foregroundStyle(.secondary)
-                }
-                if canEdit, model.canApply {
-                    Button {
-                        Task { await model.apply(app) }
-                    } label: {
-                        Label("Apply to Jellyfin", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.headline)
-                    }
-                    .disabled(model.working.contains("apply"))
-                }
-            } header: {
-                Text("Not on Jellyfin yet")
-            } footer: {
-                Text(pending.complete
-                    ? "Apply builds the playlist on the server (about a minute), then Jellyfin reads it."
-                    : "Apply builds the playlist on the server (about a minute), then Jellyfin reads it. Some rules can't be checked here, so this list may be short.")
-            }
+        } else if model.pending.changed {
+            LookSection("Not on Jellyfin yet") { waiting(model.pending) }
         } else if let state = model.applyState, state.state == .failed {
-            Section {
-                Label(state.stepText, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .font(.subheadline)
-            } header: {
-                Text("Last Apply")
+            LookNotice(state.stepText, symbol: "exclamationmark.triangle.fill")
+        }
+    }
+
+    private func waiting(_ pending: LineupPending) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(pending.adds) { channel in
+                change(channel.name, "plus.circle.fill", Look.good)
+            }
+            ForEach(pending.removes) { channel in
+                change(channel.name, "minus.circle.fill", Look.bad)
+            }
+            if pending.adds.isEmpty, pending.removes.isEmpty {
+                Text("Guide ids or rules changed.")
+            }
+            if !pending.complete {
+                Text("Some rules can't be checked here, so this list may be short.")
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+            }
+            if canEdit, model.canApply {
+                Button("Put it on Jellyfin") { Task { await model.apply(app) } }
+                    .buttonStyle(.main)
+                    .disabled(model.working.contains("apply"))
+                Text("Takes a minute or two.")
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                    .frame(maxWidth: .infinity)
             }
         }
+        .lookCard()
+    }
+
+    private func change(_ name: String, _ symbol: String, _ color: Color) -> some View {
+        Label {
+            Text(name)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(color)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(symbol.hasPrefix("plus") ? "Adding" : "Removing") \(name)")
     }
 }
 
 /// A rule: the channel it picks (or what it was meant to pick), its group
-/// and guide id, and a slot for the preview button.
-struct LineupRuleRow<Trailing: View>: View {
+/// and guide id.
+struct LineupRuleRow: View {
     let rule: LineupRule
     let onJellyfin: Bool
-    let trailing: Trailing
-
-    init(rule: LineupRule, onJellyfin: Bool, @ViewBuilder trailing: () -> Trailing) {
-        self.rule = rule
-        self.onJellyfin = onJellyfin
-        self.trailing = trailing()
-    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: rule.isBroken ? "exclamationmark.triangle.fill" : "tv")
-                .font(.title3)
-                .foregroundStyle(rule.isBroken ? Color.orange : Color.secondary)
-                .frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.look(.headline))
                     .lineLimit(2)
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(rule.isBroken || rule.standIn != nil ? Color.orange : Color.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(rule.isBroken || rule.standIn != nil ? Look.warn : Look.quiet)
                     .lineLimit(2)
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            trailing
+            if rule.isBroken { Chevron() }
         }
-        .padding(.vertical, 2)
+        .frame(minHeight: 44)
     }
 
-    /// What needs doing first ("After Apply", "No guide"), then the group,
-    /// which can be long.
+    /// What needs doing first ("Not on Jellyfin yet", "No guide"), then the
+    /// group, which can be long.
     private var detail: String {
         if rule.isBroken { return "Picks nothing" }
         if !rule.checked { return "Can't be checked here" }
         if rule.standIn != nil { return "Backup standing in" }
         var parts: [String] = []
-        if !onJellyfin { parts.append("After Apply") }
+        if !onJellyfin { parts.append("Not on Jellyfin yet") }
         if rule.epg.nonEmpty == nil { parts.append("No guide") }
         if rule.count > 1 {
             parts.append("\(rule.count) channels")

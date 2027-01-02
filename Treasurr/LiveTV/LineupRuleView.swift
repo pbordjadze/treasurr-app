@@ -44,11 +44,11 @@ struct LineupRuleView: View {
     }
 
     private func content(_ rule: LineupRule) -> some View {
-        List {
+        LookList {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(rule.title)
-                        .font(.title3.bold())
+                        .font(.look(.title3))
                     status(rule)
                 }
                 .padding(.vertical, 4)
@@ -59,7 +59,7 @@ struct LineupRuleView: View {
                         channelRow(name: channel.name, group: channel.group, streamId: channel.streamId)
                     }
                 } header: {
-                    Text("Picks")
+                    ListHeading("Picks")
                 } footer: {
                     if rule.count > rule.matches.count {
                         Text("And \(rule.count - rule.matches.count) more.")
@@ -75,7 +75,7 @@ struct LineupRuleView: View {
             if canEdit {
                 guideSection(rule)
             } else if let epg = rule.epg.nonEmpty {
-                Section("Guide") {
+                ListSection("Guide") {
                     LabeledContent("epg.pw id", value: epg)
                 }
             }
@@ -87,7 +87,7 @@ struct LineupRuleView: View {
                     LabeledContent("Section", value: section)
                 }
             } header: {
-                Text("Rule in selection.txt")
+                ListHeading("Rule in selection.txt")
             } footer: {
                 if !rule.checked {
                     Text("This rule uses syntax the gateway can't check, so what it picks isn't shown. The box's build still uses it.")
@@ -139,8 +139,8 @@ struct LineupRuleView: View {
                     .font(.subheadline.weight(.semibold))
                 if let group = group.nonEmpty {
                     Text(group)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             Spacer(minLength: 0)
@@ -167,8 +167,8 @@ struct LineupRuleView: View {
                                     .foregroundStyle(.primary)
                                 if let group = entry.group.nonEmpty {
                                     Text(group)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .font(.footnote)
+                                        .foregroundStyle(Look.quiet)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,7 +183,7 @@ struct LineupRuleView: View {
                     }
                 }
             } header: {
-                Text("Did you mean")
+                ListHeading("Did you mean")
             } footer: {
                 Text("Tap one to point this rule at it. Its place and guide id stay.")
             }
@@ -212,13 +212,13 @@ struct LineupRuleView: View {
                 HStack(spacing: 12) {
                     Text("\(index + 1)")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                         .frame(width: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(backup.title)
                             .font(.subheadline.weight(.semibold))
                         backupDetail(rule, index, backup)
-                            .font(.caption)
+                            .font(.footnote)
                     }
                     Spacer(minLength: 0)
                     if model.canPreview, canEdit, let channel = backup.channel {
@@ -245,7 +245,7 @@ struct LineupRuleView: View {
             }
         } header: {
             HStack {
-                Text("Backups")
+                ListHeading("Backups")
                 Spacer()
                 if canEdit, rule.backups.count > 1 {
                     EditButton()
@@ -261,13 +261,13 @@ struct LineupRuleView: View {
     @ViewBuilder
     private func backupDetail(_ rule: LineupRule, _ index: Int, _ backup: LineupBackup) -> some View {
         if rule.backup == index + 1 {
-            Text("Standing in now").foregroundStyle(.orange)
+            Text("Standing in now").foregroundStyle(Look.warn)
         } else if !backup.checked {
-            Text("Can't be checked here").foregroundStyle(.secondary)
+            Text("Can't be checked here").foregroundStyle(Look.quiet)
         } else if backup.channel == nil {
-            Text("Not in the provider's list now").foregroundStyle(.secondary)
+            Text("Not in the provider's list now").foregroundStyle(Look.quiet)
         } else if let group = backup.channel?.group.nonEmpty {
-            Text(group).foregroundStyle(.secondary)
+            Text(group).foregroundStyle(Look.quiet)
         }
     }
 
@@ -294,7 +294,7 @@ struct LineupRuleView: View {
                 }
             }
         } header: {
-            Text("Guide")
+            ListHeading("Guide")
         } footer: {
             Text("The channel's id on epg.pw, for what's on. Add a feed for other countries, like gb:9265. Empty means no guide.")
         }
