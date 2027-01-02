@@ -71,8 +71,10 @@ public struct FamilyTrack: Decodable, Sendable, Hashable, Identifiable {
     public let on: Bool
     /// Drawn into the picture: the film starts again with it.
     public let picture: Bool
+    /// Has to be taken out of the film first, which takes minutes.
+    public let waits: Bool
 
-    private enum CodingKeys: CodingKey { case id, name, on, picture }
+    private enum CodingKeys: CodingKey { case id, name, on, picture, waits }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -80,6 +82,7 @@ public struct FamilyTrack: Decodable, Sendable, Hashable, Identifiable {
         name = try values.decode(String.self, forKey: .name)
         on = try values.decodeIfPresent(Bool.self, forKey: .on) ?? false
         picture = try values.decodeIfPresent(Bool.self, forKey: .picture) ?? false
+        waits = try values.decodeIfPresent(Bool.self, forKey: .waits) ?? false
     }
 }
 
@@ -114,6 +117,16 @@ private struct PlayProgress: Encodable {
     let id: String
     let at: Int
     let paused: Bool
+    let subtitles: Bool
+}
+
+/// How the subtitles that wait are.
+enum WaitingSubtitles: String {
+    case ready, coming, failed
+}
+
+private struct PlayAnswer: Decodable {
+    let subtitles: String?
 }
 
 extension APIClient {
@@ -138,8 +151,11 @@ extension APIClient {
         return try Self.decode(PlayStart.self, from: try await send(request))
     }
 
-    func familyPlayProgress(id: String, at: Int, paused: Bool) async throws {
-        _ = try await fetch("/v1/family/play", method: "PUT", body: try JSONEncoder().encode(PlayProgress(id: id, at: at, paused: paused)))
+    /// `subtitles`: they want some that wait.
+    func familyPlayProgress(id: String, at: Int, paused: Bool, subtitles: Bool) async throws -> WaitingSubtitles? {
+        let here = PlayProgress(id: id, at: at, paused: paused, subtitles: subtitles)
+        let data = try await fetch("/v1/family/play", method: "PUT", body: try JSONEncoder().encode(here))
+        return (try? JSONDecoder().decode(PlayAnswer.self, from: data))?.subtitles.flatMap(WaitingSubtitles.init)
     }
 
     func familyStopPlaying(id: String, at: Int) async throws {

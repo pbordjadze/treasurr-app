@@ -24,7 +24,7 @@ private func started(_ n: Int, _ body: [String: Any]) -> String {
     {"id":"s\(n)","url":"https://example.com/treasurr/v1/play/s\(n)/index.m3u8",
      "video":\(episode(1, item == "e13" ? 3 : 2, at: body["at"] as? Int ?? 0)),
      "sound":[{"id":1,"name":"English","on":\(sound == 1)},{"id":2,"name":"Spanish","on":\(sound == 2)}],
-     "subtitles":[{"id":3,"name":"English"},{"id":4,"name":"Georgian","picture":true,"on":\(drawn == 4)}]\(next)}
+     "subtitles":[{"id":3,"name":"English"},{"id":4,"name":"Georgian","picture":true,"on":\(drawn == 4)},{"id":5,"name":"French","waits":true}]\(next)}
     """
 }
 
@@ -35,6 +35,10 @@ private final class Server: @unchecked Sendable {
     private var gone = false
     private var refusal: (Int, String)?
     private var noDrawing = false
+    private var inside: String?
+    private var wanted: [Bool] = []
+    func subtitles(_ now: String) { lock.withLock { inside = now } }
+    var wants: [Bool] { lock.withLock { wanted } }
     func stopDrawing() { lock.withLock { noDrawing = true } }
 
     var asked: [[String: Any]] { lock.withLock { starts } }
@@ -62,6 +66,12 @@ private final class Server: @unchecked Sendable {
                     status = 201
                     text = started(starts.count, body)
                 case "PUT":
+                    let body = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+                    wanted.append(body["subtitles"] as? Bool ?? false)
+                    if let inside {
+                        status = 200
+                        text = #"{"subtitles":"\#(inside)"}"#
+                    }
                     if gone {
                         status = 404
                         text = #"{"error":{"code":"not_found","message":"over"}}"#
@@ -187,6 +197,29 @@ struct FamilyPlayTests {
     }
 
     /// Closed while another stream is being fetched: the old one still ends.
+    /// Those inside the film come minutes later, and the player shows them then.
+    @Test func subtitlesThatWait() async {
+        let server = Server(), context = Context(server), model = FamilyPlayModel(recoverAfter: .zero)
+        await model.play(video(episode(1, 2)), context)
+        let stream = model.stream!
+        server.subtitles("no")
+        await model.report(stream, at: 10, paused: false, context)
+        await model.choose(subtitle: model.subtitles[2], at: 20, context)
+        #expect(server.asked.count == 1 && model.subtitle?.name == "French" && model.subtitlesComing && model.shownSubtitle == nil)
+        server.subtitles("coming")
+        await model.report(stream, at: 30, paused: false, context)
+        #expect(model.subtitlesComing && server.wants == [false, true])
+        server.subtitles("ready")
+        await model.report(stream, at: 40, paused: false, context)
+        #expect(!model.subtitlesComing && model.shownSubtitle?.name == "French")
+        // The next episode's are still inside.
+        server.subtitles("failed")
+        await model.playNext(context)
+        #expect(model.subtitle?.name == "French" && model.subtitlesComing)
+        await model.report(model.stream!, at: 5, paused: false, context)
+        #expect(model.subtitle == nil && !model.subtitlesComing && model.note != nil)
+    }
+
     @Test func closedInBetween() async {
         let server = Server(), model = FamilyPlayModel(recoverAfter: .seconds(60))
         let context = Context(server)

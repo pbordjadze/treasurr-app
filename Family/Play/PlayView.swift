@@ -35,8 +35,8 @@ struct PlayView: View {
                 ScreenTurning.allow(false)
                 UIApplication.shared.isIdleTimerDisabled = false
             }
-            .onChange(of: model.stream, initial: true) { film.load(model.stream, subtitle: model.subtitle) }
-            .onChange(of: model.subtitle) { film.load(model.stream, subtitle: model.subtitle) }
+            .onChange(of: model.stream, initial: true) { film.load(model.stream, subtitle: model.shownSubtitle) }
+            .onChange(of: model.shownSubtitle) { film.load(model.stream, subtitle: model.shownSubtitle) }
             .onChange(of: staysLit) { _, lit in
                 UIApplication.shared.isIdleTimerDisabled = lit
             }
@@ -197,6 +197,9 @@ struct PlayView: View {
                     choices
                 }
                 if let note = model.note { NoticeBanner(text: note, symbol: "info.circle") }
+                if model.subtitlesComing {
+                    NoticeBanner(text: "Getting the subtitles ready. The first time takes a few minutes, then they show up by themselves.", symbol: "captions.bubble")
+                }
                 if let next = model.next, model.stream != nil {
                     Button {
                         Task { await model.playNext(app) }

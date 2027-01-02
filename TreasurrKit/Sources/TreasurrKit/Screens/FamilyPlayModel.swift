@@ -109,6 +109,8 @@ public final class FamilyPlayModel {
     public private(set) var subtitles: [FamilyTrack] = []
     /// The subtitles that are on.
     public private(set) var subtitle: FamilyTrack?
+    /// How those are that wait, for this stream.
+    private var waiting: WaitingSubtitles?
     /// Something they chose that didn't work, while the film plays on.
     public private(set) var note: String?
     /// Counts what was stopped, once the server knows: lists of places change.
@@ -146,6 +148,14 @@ public final class FamilyPlayModel {
         if case .playing(let stream) = phase { return stream }
         return nil
     }
+
+    /// They chose subtitles that aren't there yet.
+    public var subtitlesComing: Bool {
+        subtitle?.waits == true && waiting != .ready
+    }
+
+    /// What the player should show now.
+    public var shownSubtitle: FamilyTrack? { subtitlesComing ? nil : subtitle }
 
     // MARK: Starting
 
@@ -222,6 +232,7 @@ public final class FamilyPlayModel {
             next = new.next
             self.sound = new.sound
             subtitles = new.subtitles
+            waiting = nil
             subtitle = new.subtitles.first { $0.on } ?? new.subtitles.first { $0.name == wantedSubtitle && !$0.picture }
             at = new.video.at
             steadySince = at
@@ -248,6 +259,8 @@ public final class FamilyPlayModel {
 
     static let notNow = "That didn't work right now, so it plays without it. Try again later."
 
+    static let noSubtitles = "Those subtitles can't be shown on a phone. Try other ones, or watch it on your TV."
+
     private func open(_ ask: PlayAsk, _ client: APIClient) async throws -> PlayStart {
         let task = Task { try await client.familyPlay(ask) }
         starting = task
@@ -273,7 +286,14 @@ public final class FamilyPlayModel {
         if place - steadySince >= Self.steadyAfter { recoveries = 0 }
         if place < steadySince || recoveries == 0 { steadySince = place }
         do {
-            try await client.familyPlayProgress(id: stream.id, at: place, paused: paused)
+            let now = try await client.familyPlayProgress(id: stream.id, at: place, paused: paused, subtitles: subtitlesComing)
+            guard phase == .playing(stream), let now else { return }
+            waiting = now
+            if now == .failed, subtitlesComing {
+                subtitle = nil
+                wantedSubtitle = nil
+                note = Self.noSubtitles
+            }
         } catch {
             // The server let it go, for instance after a long pause: a new one, at the same place.
             if case .server(404, _, _)? = error as? APIError, !paused { await lost(stream, at: place, context) }
