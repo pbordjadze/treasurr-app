@@ -107,6 +107,8 @@ ROUTES = {
                                           "rating": 7.8, "runtime": 118, "requestedByYou": False},
     "/v1/family/titles/movie/1/play": lambda: video(1, 7080, 1900),
     "/v1/family/titles/movie/1/similar": lambda: {"titles": [title(n, "none") for n in (3, 4, 6, 7)]},
+    **{f"/v1/seerr/api/v1/{path}": (lambda n=n: {"title": NAMES[n], "name": NAMES[n], "posterPath": f"/{n}.jpg", "overview": title(1)["overview"]})
+       for n, path in enumerate(["movie/693134", "tv/95480", "movie/1022789"])},
     **{f"/v1/stats/{s}": (lambda s=s: fixture(f"stat-{s}")) for s in STATS},
     "/v1/stats/suggestions": lambda: fixture("stat-suggestions"),
 }

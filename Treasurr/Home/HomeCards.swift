@@ -143,7 +143,7 @@ struct DiskCard: View {
             .lineLimit(2)
             .minimumScaleFactor(0.8)
         }
-        .frame(minHeight: 48)
+        .frame(minHeight: 48, maxHeight: .infinity)
         .lookCard(14)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Disk")
@@ -167,7 +167,7 @@ struct StatsTile: View {
             }
             .multilineTextAlignment(.leading)
         }
-        .frame(minHeight: 48)
+        .frame(minHeight: 48, maxHeight: .infinity)
         .lookCard(14)
         .accessibilityElement(children: .combine)
     }

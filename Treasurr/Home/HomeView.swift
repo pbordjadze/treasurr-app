@@ -70,13 +70,14 @@ struct HomeView: View {
     private func content(_ d: Dashboard) -> some View {
         ServicesCard(dashboard: d)
         needsYou
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
+        HStack(spacing: 12) {
             if let disk = d.disk {
                 DiskCard(disk: disk, stale: d.isStale("disk"))
             }
             NavigationLink { StatsView() } label: { StatsTile() }
                 .buttonStyle(.press)
         }
+        .fixedSize(horizontal: false, vertical: true)  // one height for both
         if !d.streams.isEmpty {
             StreamsSection(streams: d.streams, liveTV: d.liveTV, stale: d.isStale("streams"))
         }

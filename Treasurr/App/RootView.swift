@@ -152,6 +152,7 @@ struct LockView: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { NightSky(moon: 88, rise: 0.14).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .task(id: scenePhase) {
             // Ask once by itself; after a cancel, wait for the button.
             guard scenePhase == .active, app.autoUnlockPending else { return }

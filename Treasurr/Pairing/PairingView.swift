@@ -21,6 +21,7 @@ struct PairingView: View {
         }
         .foregroundStyle(Look.cream)
         .background { NightSky(moon: 88, rise: 0.12).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .sheet(isPresented: $showScanner, onDismiss: confirmScanned) {
             ScannerSheet(hint: "Point at the QR code from `treasurr-api pair`") { payload in
                 if let link = PairingLink(scanned: payload) {

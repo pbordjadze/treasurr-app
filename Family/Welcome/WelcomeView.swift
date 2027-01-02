@@ -25,6 +25,7 @@ struct WelcomeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background { NightSky(moon: 88, rise: 0.14).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .animation(.spring(duration: 0.4), value: join.invite)
         .task(id: app.pendingInvite) {
             guard let invite = app.pendingInvite else { return }
