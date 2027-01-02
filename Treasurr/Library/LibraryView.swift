@@ -133,7 +133,7 @@ struct LibraryGrid<Title: LibraryTitle>: View {
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(model.visible) { title in
                             NavigationLink(value: LibraryRoute(Title.app, id: title.id, title: title.title)) {
-                                LibraryCard(title: title)
+                                LibraryPoster(title: title)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
@@ -268,7 +268,7 @@ private struct LibraryMenu<Title: LibraryTitle>: View {
     }
 }
 
-private struct LibraryCard<Title: LibraryTitle>: View {
+private struct LibraryPoster<Title: LibraryTitle>: View {
     let title: Title
 
     var body: some View {
