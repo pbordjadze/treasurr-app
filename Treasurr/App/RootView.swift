@@ -54,7 +54,7 @@ struct RootView: View {
 }
 
 enum MainTab: Hashable {
-    case home, stats, requests, liveTV, activity
+    case home, library, requests, liveTV, activity
 }
 
 struct MainTabs: View {
@@ -64,6 +64,7 @@ struct MainTabs: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Owned here so the Requests tab can show how many requests are waiting.
     @State private var requests = RequestsModel()
+    private let router = AppRouter.shared
     @State private var channels = ChannelRequestsModel()
     @State private var liveTV = LiveTVModel()
     /// Recordings in progress, for Live TV's remote (A26).
@@ -78,8 +79,8 @@ struct MainTabs: View {
             Tab("Home", systemImage: "house.fill", value: MainTab.home) {
                 HomeView()
             }
-            Tab("Stats", systemImage: "chart.bar.xaxis", value: MainTab.stats) {
-                StatsView()
+            Tab("Library", systemImage: "books.vertical.fill", value: MainTab.library) {
+                LibraryView()
             }
             Tab("Requests", systemImage: "film.stack", value: MainTab.requests) {
                 RequestsView(model: requests, channels: channels)
@@ -93,6 +94,10 @@ struct MainTabs: View {
             Tab("Activity", systemImage: "arrow.down.circle", value: MainTab.activity) {
                 ActivityView()
             }
+        }
+        // From Siri, Shortcuts or Spotlight; waits here while the app is locked.
+        .onChange(of: router.request, initial: true) { _, request in
+            if request != nil { tab = .library }
         }
         // A request's "Add to Live TV" uses the same lineup.
         .environment(liveTV)

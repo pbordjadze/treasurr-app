@@ -485,14 +485,17 @@ public enum TMDB {
         return "https://\(host)/t/p/\(size)\(path)"
     }
 
-    /// True for an https URL on TMDB's image host, the only place the app fetches
-    /// images from without the gateway.
+    /// Where TVDB keeps the posters of shows that aren't in the library yet.
+    static let tvdbHost = "artworks.thetvdb.com"
+
+    /// True for an https URL on TMDB's or TVDB's image host, the only places the
+    /// app fetches images from without the gateway.
     public static func isImageURL(_ string: String) -> Bool {
         guard let url = URL(string: string) else { return false }
-        return url.scheme == "https" && url.host() == host && url.user == nil
+        return url.scheme == "https" && [host, tvdbHost].contains(url.host()) && url.user == nil
     }
 
-    /// Fetches TMDB artwork without any credentials.
+    /// Fetches TMDB or TVDB artwork without any credentials.
     public static func image(_ string: String, session: URLSession = .shared) async throws -> Data {
         guard isImageURL(string), let url = URL(string: string) else { throw APIError.invalidURL }
         let (data, response): (Data, URLResponse)

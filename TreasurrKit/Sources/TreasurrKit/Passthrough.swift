@@ -95,7 +95,7 @@ extension APIClient {
     }
 
     public func sonarrEpisodes(seriesId: Int) async throws -> [ArrEpisode] {
-        try await get("/v1/sonarr/api/v3/episode", query: ["seriesId": String(seriesId)])
+        try await get("/v1/sonarr/api/v3/episode", query: ["seriesId": String(seriesId), "includeEpisodeFile": "true"])
     }
 
     /// Monitored movies without a file.

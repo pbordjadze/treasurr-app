@@ -51,6 +51,9 @@ final class AppModel {
         session.map { APIClient(baseURL: $0.baseURL, token: $0.token) }
     }
 
+    /// Deleting needs the gateway's admin scope, which only Paul's phone has.
+    var canDelete: Bool { session?.device.scopes.contains("admin") ?? false }
+
     // MARK: Lock
 
     func unlock() async {
@@ -113,6 +116,7 @@ final class AppModel {
         let stored = StoredSession(baseURL: link.baseURL, token: result.token, device: result.device, pairedAt: .now)
         try Keychain.saveSession(stored)
         ResponseCache.shared.clear()
+        LibrarySpotlight.clear()
         session = stored
         ImageLoader.shared.client = client
         isLocked = false
@@ -147,6 +151,7 @@ final class AppModel {
     func forget() {
         Keychain.deleteSession()
         ResponseCache.shared.clear()
+        LibrarySpotlight.clear()
         ImageLoader.shared.client = nil
         session = nil
         isLocked = false

@@ -1,9 +1,11 @@
+import CoreSpotlight
 import SwiftUI
 
 @main
 struct TreasurrApp: App {
     @UIApplicationDelegateAdaptor(ScreenTurning.self) private var turning
     @State private var model = AppModel()
+    @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
 
     init() {
         // Posters are cacheable for a day (Cache-Control: private, max-age=86400).
@@ -15,6 +17,10 @@ struct TreasurrApp: App {
             RootView()
                 .environment(model)
                 .onOpenURL { url in model.open(url: url) }
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    AppRouter.shared.open(activity)
+                }
+                .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
         }
     }
 }

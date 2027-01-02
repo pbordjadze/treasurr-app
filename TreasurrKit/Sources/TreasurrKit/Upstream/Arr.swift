@@ -47,16 +47,12 @@ public enum ArrPoster {
 public struct ArrQuality: Decodable, Sendable, Hashable {
     public struct Inner: Decodable, Sendable, Hashable {
         public let name: String?
+        public let resolution: Int?
     }
 
     public let quality: Inner?
 
     public var name: String? { quality?.name }
-}
-
-public struct ArrMovieFile: Decodable, Sendable, Hashable {
-    public let size: Double?
-    public let quality: ArrQuality?
 }
 
 public struct ArrMovie: Decodable, Sendable, Hashable, Identifiable {
@@ -77,7 +73,20 @@ public struct ArrMovie: Decodable, Sendable, Hashable, Identifiable {
     public let physicalRelease: String?
     public let tmdbId: Int?
     @OrEmpty public var images: [ArrImage]
-    public let movieFile: ArrMovieFile?
+    public let movieFile: ArrFile?
+    public let sortTitle: String?
+    public let minimumAvailability: String?
+    public let added: String?
+    public let imdbId: String?
+    public let studio: String?
+    @OrEmpty public var genres: [String]
+    public let certification: String?
+    public let qualityProfileId: Int?
+    public let rootFolderPath: String?
+    @OrEmpty public var tags: [Int]
+    public let ratings: ArrRatings?
+    public let youTubeTrailerId: String?
+    public let originalLanguage: ArrNamed?
 
     public var poster: String? { ArrPoster.path(.radarr, id: id, images) }
     public var isMonitored: Bool { monitored ?? false }
@@ -123,7 +132,7 @@ public struct ArrStatistics: Decodable, Sendable, Hashable {
 
 public struct ArrSeason: Decodable, Sendable, Hashable {
     public let seasonNumber: Int
-    public let monitored: Bool?
+    public var monitored: Bool?
     public let statistics: ArrStatistics?
 }
 
@@ -140,6 +149,26 @@ public struct ArrSeries: Decodable, Sendable, Hashable, Identifiable {
     @OrEmpty public var images: [ArrImage]
     @OrEmpty public var seasons: [ArrSeason]
     public let statistics: ArrStatistics?
+    public let sortTitle: String?
+    public let previousAiring: String?
+    public let firstAired: String?
+    public let added: String?
+    public let tvdbId: Int?
+    public let tmdbId: Int?
+    public let imdbId: String?
+    public let runtime: Int?
+    @OrEmpty public var genres: [String]
+    public let certification: String?
+    /// `standard`, `daily` or `anime`.
+    public let seriesType: String?
+    public let qualityProfileId: Int?
+    public let rootFolderPath: String?
+    @OrEmpty public var tags: [Int]
+    public let ratings: ArrRatings?
+    public let seasonFolder: Bool?
+    /// `all` or `none`.
+    public let monitorNewItems: String?
+    public let originalLanguage: ArrNamed?
 
     public var poster: String? { ArrPoster.path(.sonarr, id: id, images) }
     public var isMonitored: Bool { monitored ?? false }
@@ -173,6 +202,10 @@ public struct ArrEpisode: Decodable, Sendable, Hashable, Identifiable {
     public var monitored: Bool?
     public let hasFile: Bool?
     public let series: ArrSeries?
+    public let runtime: Int?
+    /// `series`, `season` or `midseason`, when the episode ends one.
+    public let finaleType: String?
+    public let episodeFile: ArrFile?
 
     public var isMonitored: Bool { monitored ?? false }
     public var aired: Date? { airDateUtc.flatMap(GatewayDate.parse) }
@@ -221,6 +254,12 @@ public struct ArrQueueRecord: Decodable, Sendable, Hashable {
     public let movie: ArrMovie?
     public let series: ArrSeries?
     public let episode: ArrEpisode?
+    public let episodeId: Int?
+    public let added: String?
+    public let estimatedCompletionTime: String?
+    @OrEmpty public var languages: [ArrNamed]
+    @OrEmpty public var customFormats: [ArrNamed]
+    public let customFormatScore: Int?
 }
 
 /// A queue entry from either Arr, ready for a row.
@@ -243,11 +282,14 @@ public struct DownloadItem: Sendable, Hashable, Identifiable {
     public let seriesId: Int?
     /// The matching qBittorrent torrent, when the download is a torrent.
     public let torrentHash: String?
+    /// The queue entry as the Arr sent it, for the download's own page.
+    public let record: ArrQueueRecord
 
     public var id: String { "\(app.rawValue)-\(queueId)" }
 
     public init(_ app: ArrApp, _ record: ArrQueueRecord) {
         self.app = app
+        self.record = record
         queueId = record.id
         movieId = record.movieId ?? record.movie?.id
         seriesId = record.seriesId ?? record.series?.id
@@ -310,6 +352,9 @@ public struct DownloadItem: Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Downloaded, but the Arr couldn't tell where it goes.
+    public var needsImport: Bool { status == "Can't import" && record.downloadId.nonEmpty != nil }
+
     /// Both queues as one list: problems first, then by how far along they are.
     public static func merge(radarr: [ArrQueueRecord], sonarr: [ArrQueueRecord]) -> [DownloadItem] {
         let items = radarr.map { DownloadItem(.radarr, $0) } + sonarr.map { DownloadItem(.sonarr, $0) }
@@ -334,11 +379,14 @@ public enum ArrCommand: Sendable, Equatable {
     case seriesSearch(seriesId: Int)
     case seasonSearch(seriesId: Int, seasonNumber: Int)
     case episodeSearch(episodeIds: [Int])
+    /// Reads the title again from TMDB or TVDB, and its files from the disk.
+    case refreshMovie(movieIds: [Int])
+    case refreshSeries(seriesId: Int)
 
     public var app: ArrApp {
         switch self {
-        case .moviesSearch: .radarr
-        case .seriesSearch, .seasonSearch, .episodeSearch: .sonarr
+        case .moviesSearch, .refreshMovie: .radarr
+        case .seriesSearch, .seasonSearch, .episodeSearch, .refreshSeries: .sonarr
         }
     }
 
@@ -350,6 +398,8 @@ public enum ArrCommand: Sendable, Equatable {
         case .seasonSearch(let id, let season):
             ["name": .text("SeasonSearch"), "seriesId": .number(id), "seasonNumber": .number(season)]
         case .episodeSearch(let ids): ["name": .text("EpisodeSearch"), "episodeIds": .numbers(ids)]
+        case .refreshMovie(let ids): ["name": .text("RefreshMovie"), "movieIds": .numbers(ids)]
+        case .refreshSeries(let id): ["name": .text("RefreshSeries"), "seriesId": .number(id)]
         }
         return JSONBody.encode(object)
     }
