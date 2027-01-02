@@ -6,6 +6,9 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Settings → "Show Paul's TV": the family app instead of the tabs.
     @AppStorage(RootView.previewKey) private var previewFamily = false
+    /// Here, not in the tabs, which go away while the app is locked: unlocking
+    /// comes back to the tab that was open.
+    @State private var tab = MainTab.home
 
     nonisolated static let previewKey = "previewPaulsTV"
 
@@ -16,20 +19,26 @@ struct RootView: View {
                 PairingView()
             } else if app.isLocked {
                 LockView()
+                    .transition(.opacity)
             } else if previewFamily {
                 FamilyPreview { previewFamily = false }
                     .transition(.opacity)
             } else {
-                MainTabs()
+                MainTabs(tab: $tab)
                     .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: previewFamily)
         .overlay {
-            // Hides content in the app switcher (not under Face ID).
-            if scenePhase != .active, app.session != nil, !app.isLocked, !app.authenticating {
-                PrivacyCover()
+            // Hides content in the app switcher (not under Face ID): there at
+            // once, and fading when the app is back.
+            ZStack {
+                if covered {
+                    PrivacyCover()
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                }
             }
+            .animation(.easeOut(duration: 0.2), value: covered)
         }
         .onChange(of: scenePhase) { _, phase in
             app.scenePhaseChanged(phase)
@@ -38,9 +47,19 @@ struct RootView: View {
             ConfirmPairingView(link: link)
         }
     }
+
+    private var covered: Bool {
+        scenePhase != .active && app.session != nil && !app.isLocked && !app.authenticating
+    }
+}
+
+enum MainTab: Hashable {
+    case home, stats, requests, liveTV, activity
 }
 
 struct MainTabs: View {
+    @Binding var tab: MainTab
+
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     /// Owned here so the Requests tab can show how many requests are waiting.
@@ -50,24 +69,28 @@ struct MainTabs: View {
     /// Recordings in progress, for Live TV's remote (A26).
     @State private var replay = ReplayModel()
 
+    init(tab: Binding<MainTab>) {
+        _tab = tab
+    }
+
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house.fill") {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house.fill", value: MainTab.home) {
                 HomeView()
             }
-            Tab("Stats", systemImage: "chart.bar.xaxis") {
+            Tab("Stats", systemImage: "chart.bar.xaxis", value: MainTab.stats) {
                 StatsView()
             }
-            Tab("Requests", systemImage: "film.stack") {
+            Tab("Requests", systemImage: "film.stack", value: MainTab.requests) {
                 RequestsView(model: requests, channels: channels)
             }
             .badge(requests.pendingCount + channels.pendingCount)
-            Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right") {
+            Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: MainTab.liveTV) {
                 LineupView(model: liveTV, requests: channels, replay: replay)
             }
             // Channels that stopped working (the provider renamed them).
             .badge(liveTV.broken.count)
-            Tab("Activity", systemImage: "arrow.down.circle") {
+            Tab("Activity", systemImage: "arrow.down.circle", value: MainTab.activity) {
                 ActivityView()
             }
         }

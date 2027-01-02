@@ -16,11 +16,11 @@ final class ImageLoader {
     }
 
     private let cache = NSCache<NSString, UIImage>()
-    private var inFlight: [String: Task<Data, any Error>] = [:]
+    private var inFlight: [String: Task<UIImage?, any Error>] = [:]
     private var missing: Set<String> = []
 
     private init() {
-        cache.totalCostLimit = 60_000_000
+        cache.totalCostLimit = 120_000_000  // decoded pixels
     }
 
     func cached(_ path: String) -> UIImage? {
@@ -32,23 +32,23 @@ final class ImageLoader {
     func image(_ path: String) async -> UIImage? {
         if let hit = cached(path) { return hit }
         guard !missing.contains(path) else { return nil }
-        let task: Task<Data, any Error>
+        let task: Task<UIImage?, any Error>
         if let running = inFlight[path] {
             task = running
         } else if TMDB.isImageURL(path) {
-            task = Task { try await TMDB.image(path) }
+            task = Task { await Self.decoded(try await TMDB.image(path)) }
             inFlight[path] = task
         } else if let client {
-            task = Task { try await client.image(path) }
+            task = Task { await Self.decoded(try await client.image(path)) }
             inFlight[path] = task
         } else {
             return nil
         }
         defer { inFlight[path] = nil }
         do {
-            let data = try await task.value
-            guard let image = UIImage(data: data) else { return nil }
-            cache.setObject(image, forKey: path as NSString, cost: data.count)
+            guard let image = try await task.value else { return nil }
+            let pixels = image.size.width * image.scale * image.size.height * image.scale
+            cache.setObject(image, forKey: path as NSString, cost: Int(pixels) * 4)
             return image
         } catch let error as APIError {
             // 404: the item has no artwork. Don't ask again this session.
@@ -57,6 +57,13 @@ final class ImageLoader {
         } catch {
             return nil
         }
+    }
+
+    /// Decoded off the main thread. Otherwise it happens there, the first time
+    /// each picture shows, and scrolling stutters.
+    private static func decoded(_ data: Data) async -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        return await image.byPreparingForDisplay() ?? image
     }
 }
 
@@ -68,12 +75,16 @@ struct PosterImage: View {
     var fit = false
 
     @State private var image: UIImage?
+    /// What `image` is a picture of.
+    @State private var shownPath: String?
 
     init(path: String?, symbol: String = "film", fit: Bool = false) {
         self.path = path
         self.symbol = symbol
         self.fit = fit
-        _image = State(initialValue: path.flatMap { ImageLoader.shared.cached($0) })
+        let cached = path.flatMap { ImageLoader.shared.cached($0) }
+        _image = State(initialValue: cached)
+        _shownPath = State(initialValue: cached == nil ? nil : path)
     }
 
     var body: some View {
@@ -97,13 +108,14 @@ struct PosterImage: View {
             }
             .clipped()
         .task(id: path) {
-            guard let path else {
-                image = nil
-                return
-            }
-            if let loaded = await ImageLoader.shared.image(path) {
-                withAnimation(.easeOut(duration: 0.2)) { image = loaded }
-            }
+            guard path != shownPath || image == nil else { return }
+            // Never the last title's picture while this one loads.
+            image = path.flatMap { ImageLoader.shared.cached($0) }
+            shownPath = path
+            guard let path, image == nil else { return }
+            let loaded = await ImageLoader.shared.image(path)
+            guard !Task.isCancelled, let loaded else { return }
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
         }
     }
 }

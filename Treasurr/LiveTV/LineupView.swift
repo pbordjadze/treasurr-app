@@ -99,15 +99,21 @@ struct LineupView: View {
                     } footer: {
                         footer(lineup)
                     }
-                }
-            }
-            .overlay {
-                if model.unavailable {
-                    ContentUnavailableView(
-                        "Update the gateway", systemImage: "antenna.radiowaves.left.and.right.slash",
-                        description: Text("Managing channels needs a newer treasurr-api on the server."))
-                } else if model.lineup == nil, !model.loaded {
-                    ProgressView()
+                } else if model.unavailable {
+                    // Rows, not an overlay, which covered the sections above.
+                    Section {
+                        ContentUnavailableView(
+                            "Update the gateway", systemImage: "antenna.radiowaves.left.and.right.slash",
+                            description: Text("Managing channels needs a newer treasurr-api on the server."))
+                    }
+                } else if !model.loaded {
+                    Section {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                            Spacer()
+                        }
+                    }
                 }
             }
             .navigationTitle("Live TV")

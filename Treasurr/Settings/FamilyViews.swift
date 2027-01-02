@@ -236,7 +236,7 @@ struct HelperReportsView: View {
             }
             if !model.unavailable {
                 Section {
-                    if model.reports.isEmpty {
+                    if model.reports.isEmpty, model.error == nil {
                         if model.loaded {
                             Text("No checks yet. They show up here when someone taps “Live TV acting up?” in Paul's TV.")
                                 .foregroundStyle(.secondary)
@@ -256,7 +256,7 @@ struct HelperReportsView: View {
                         }
                     }
                 } footer: {
-                    if model.reports.isEmpty, model.loaded {
+                    if model.reports.isEmpty, model.loaded, model.error == nil {
                         Text("Off until the gateway's config has [helper] enabled = true and an Anthropic API key. Check `treasurr-api helper --dry-run` first.")
                     }
                 }
