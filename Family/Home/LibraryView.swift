@@ -335,7 +335,7 @@ struct LibraryView: View {
             PosterShelf(title: "You might like", symbol: "heart.fill", titles: home.picks, onOpen: open)
         }
         ForEach(suggest.rows) { row in
-            PosterShelf(title: row.heading, symbol: row.because == nil ? "heart.fill" : "sparkles", titles: row.titles, onOpen: open) { title in
+            PosterShelf(title: row.heading, symbol: row.symbol, titles: row.titles, onOpen: open) { title in
                 Task { await suggest.notForMe(title, app) }
             }
         }
