@@ -11,12 +11,14 @@ struct TitlePage: View {
     let onAsked: (FamilyRequest) -> Void
 
     @Environment(FamilyAppModel.self) private var app
+    @Environment(FamilyPlayModel.self) private var play
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var model: FamilyTitleModel
     @State private var choosingSeasons = false
     @State private var sending = false
     @State private var similar = FamilySimilarModel()
+    @State private var toWatch = FamilyToWatchModel()
 
     init(title: FamilyTitle, home: FamilyHomeModel, share: FamilyShareModel, suggest: FamilySuggestModel,
          onOpen: @escaping (FamilyTitle) -> Void, onAsked: @escaping (FamilyRequest) -> Void) {
@@ -50,6 +52,10 @@ struct TitlePage: View {
                 // Once the page itself is there.
                 if loaded { await similar.load(title, app) }
             }
+            // Once it's here, and again when they've watched some of it.
+            .task(id: WatchKey(here: model.status.isReady, stopped: play.stopped)) {
+                if model.status.isReady { await toWatch.load(title, app) }
+            }
             .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
             .confirmationDialog("How much of \(model.detail?.title ?? title.title)?", isPresented: $choosingSeasons, titleVisibility: .visible) {
@@ -68,6 +74,7 @@ struct TitlePage: View {
                 artwork
                 VStack(alignment: .leading, spacing: 18) {
                     heading
+                    watch
                     status
                     action
                     leaving
@@ -97,6 +104,41 @@ struct TitlePage: View {
         // Up here, where it's seen, not under the overview.
         if let error = model.error, model.detail == nil {
             NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
+        }
+    }
+
+    private struct WatchKey: Hashable {
+        let here: Bool
+        let stopped: Int
+    }
+
+    /// The big button, for what's here.
+    @ViewBuilder private var watch: some View {
+        if model.status.isReady, let video = toWatch.video {
+            VStack(spacing: 10) {
+                Button {
+                    Task { await play.play(video, app) }
+                } label: {
+                    Label(video.watchLabel, systemImage: "play.fill")
+                }
+                .buttonStyle(.big)
+                if video.started {
+                    if let progress = video.progress {
+                        ProgressLine(value: progress, tint: Theme.bright)
+                            .accessibilityHidden(true)
+                    }
+                    HStack {
+                        Text(video.length ?? "")
+                            .foregroundStyle(.white.opacity(0.7))
+                        Spacer()
+                        Button("Start over") {
+                            Task { await play.play(video, fromStart: true, app) }
+                        }
+                        .font(.body.weight(.semibold))
+                        .frame(minHeight: 44)
+                    }
+                }
+            }
         }
     }
 
@@ -259,7 +301,7 @@ struct TitlePage: View {
         } else if current.stage != .none {
             VStack(alignment: .leading, spacing: 10) {
                 StatusPill(status: current, large: true)
-                Text(current.explanation)
+                Text(current.isReady && toWatch.video != nil ? "Watch it here, or in Jellyfin on your TV." : current.explanation)
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
@@ -322,25 +364,69 @@ struct TitlePage: View {
         if !model.seasons.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 FamilySectionTitle(text: "Seasons", symbol: "rectangle.stack.fill")
-                ForEach(model.seasons) { season in
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(season.name)
-                                .font(.headline)
-                            Text(season.facts)
-                                .font(.callout)
-                                .foregroundStyle(season.canAsk ? .white.opacity(0.65) : season.status.wordColor)
-                        }
-                        Spacer(minLength: 0)
-                        if model.canAsk(for: season, me) {
-                            seasonButton(season)
-                        }
-                    }
-                    .familyCard(padding: 14)
-                    .accessibilityElement(children: .contain)
-                }
+                ForEach(model.seasons) { seasonCard($0) }
             }
             .padding(.top, 6)
+        }
+    }
+
+    private func seasonCard(_ season: FamilySeason) -> some View {
+        let opens = season.ready > 0 && toWatch.video != nil
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                if opens {
+                    Button {
+                        Task { await toWatch.toggle(season: season.number, title, app) }
+                    } label: {
+                        HStack {
+                            seasonWords(season)
+                            Spacer(minLength: 0)
+                            Image(systemName: toWatch.open == season.number ? "chevron.up" : "chevron.down")
+                                .foregroundStyle(.white.opacity(0.7))
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(toWatch.open == season.number ? "Hides its episodes" : "Shows its episodes")
+                } else {
+                    seasonWords(season)
+                    Spacer(minLength: 0)
+                }
+                if model.canAsk(for: season, me) {
+                    seasonButton(season)
+                }
+            }
+            if opens, toWatch.open == season.number { episodes(season.number) }
+        }
+        .familyCard(padding: 14)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func seasonWords(_ season: FamilySeason) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(season.name)
+                .font(.headline)
+            Text(season.facts)
+                .font(.callout)
+                .foregroundStyle(season.canAsk ? .white.opacity(0.65) : season.status.wordColor)
+        }
+    }
+
+    @ViewBuilder private func episodes(_ season: Int) -> some View {
+        if let list = toWatch.episodes[season] {
+            ForEach(list) { video in
+                Divider().overlay(.white.opacity(0.15))
+                FamilyEpisodeRow(video: video) { Task { await play.play(video, app) } }
+            }
+        } else if let problem = toWatch.problem {
+            Text(problem)
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.8))
+        } else {
+            ProgressView()
+                .tint(.white)
+                .frame(maxWidth: .infinity, minHeight: 60)
         }
     }
 

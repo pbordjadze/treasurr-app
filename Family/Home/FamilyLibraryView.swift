@@ -15,6 +15,8 @@ struct FamilyTabs: View {
     @State private var watch = FamilyWatchModel()
     /// Recordings to watch from the start, on Live TV (A26).
     @State private var replay = ReplayModel(route: .family)
+    @State private var play = FamilyPlayModel()
+    @State private var unfinished = FamilyContinueModel()
 
     init() {}
 
@@ -28,7 +30,7 @@ struct FamilyTabs: View {
             if home.hasLiveTV { app.tab = tab }
         }) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: FamilyAppModel.Tab.library) {
-                FamilyLibraryView(home: home, library: library, share: share, suggest: suggest)
+                FamilyLibraryView(home: home, library: library, share: share, suggest: suggest, unfinished: unfinished)
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
@@ -41,6 +43,7 @@ struct FamilyTabs: View {
                 home.celebrated(ids)
             }
         }
+        .modifier(PlaysVideos(play: play, unfinished: unfinished))
         .task(id: scenePhase) {
             // On its own: it can take a while, and nothing waits for it.
             suggest.restore()
@@ -86,8 +89,10 @@ struct FamilyLibraryView: View {
     let library: FamilyLibraryModel
     let share: FamilyShareModel
     let suggest: FamilySuggestModel
+    let unfinished: FamilyContinueModel
 
     @Environment(FamilyAppModel.self) private var app
+    @Environment(FamilyPlayModel.self) private var play
     @State private var path: [FamilyLibraryRoute] = []
     @State private var filter = FamilyLibraryFilter()
     @State private var search = FamilySearchModel()
@@ -99,11 +104,13 @@ struct FamilyLibraryView: View {
         [GridItem(.adaptive(minimum: min(scaledPoster, 160)), spacing: 12, alignment: .top)]
     }
 
-    init(home: FamilyHomeModel, library: FamilyLibraryModel, share: FamilyShareModel, suggest: FamilySuggestModel) {
+    init(home: FamilyHomeModel, library: FamilyLibraryModel, share: FamilyShareModel, suggest: FamilySuggestModel,
+         unfinished: FamilyContinueModel) {
         self.home = home
         self.library = library
         self.share = share
         self.suggest = suggest
+        self.unfinished = unfinished
     }
 
     private var searching: Bool { !search.trimmedQuery.isEmpty }
@@ -135,10 +142,12 @@ struct FamilyLibraryView: View {
             .refreshable {
                 async let titles: Void = library.refresh(app, startOver: true)
                 async let shared: Void = share.refresh(app)
+                async let places: Void = unfinished.refresh(app)
                 Task { await suggest.refresh(app, now: true) } // not waited for
                 await home.refresh(app)
                 await titles
                 await shared
+                await places
             }
             .navigationDestination(for: FamilyLibraryRoute.self) { route in
                 Group {
@@ -303,8 +312,13 @@ struct FamilyLibraryView: View {
 
     // MARK: The lists
 
-    /// Above "Everything": their requests, and picks.
+    /// Above "Everything": what they're watching, their requests, and picks.
     @ViewBuilder private var front: some View {
+        if !unfinished.videos.isEmpty {
+            ContinueRow(videos: unfinished.videos) { video in
+                Task { await play.play(video, app) }
+            } onOpen: { path.append(.title($0.asTitle)) }
+        }
         if !home.canRequest {
             NoticeBanner(text: "Paul still needs to finish setting you up before you can ask for things. You can look around already.",
                          symbol: "person.badge.clock")
