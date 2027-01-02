@@ -1,99 +1,85 @@
 import SwiftUI
 import TreasurrKit
 
-/// "Your requests": a card each, ready ones first, with where it's at in words.
-struct RequestsSection<AllRequests: View>: View {
-    /// Home's short list (FamilyHomeModel.recent).
-    let requests: [FamilyRequest]
-    /// How many there are in all.
-    let total: Int
-    let loaded: Bool
-    let canRequest: Bool
+/// "Your requests": a row of cards, what just became ready first.
+struct RequestsRow: View {
+    let home: FamilyHomeModel
     let onOpen: (FamilyRequest) -> Void
-    let onSearch: () -> Void
-    let allRequests: AllRequests
+    let onAll: () -> Void
 
-    init(requests: [FamilyRequest], total: Int, loaded: Bool, canRequest: Bool,
-         onOpen: @escaping (FamilyRequest) -> Void, onSearch: @escaping () -> Void,
-         @ViewBuilder allRequests: () -> AllRequests) {
-        self.requests = requests
-        self.total = total
-        self.loaded = loaded
-        self.canRequest = canRequest
+    @ScaledMetric(relativeTo: .body) private var scaledWidth: CGFloat = 268
+    private var width: CGFloat { min(scaledWidth, 330) }
+
+    init(home: FamilyHomeModel, onOpen: @escaping (FamilyRequest) -> Void, onAll: @escaping () -> Void) {
+        self.home = home
         self.onOpen = onOpen
-        self.onSearch = onSearch
-        self.allRequests = allRequests()
+        self.onAll = onAll
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            FamilySectionTitle(text: "Your requests", symbol: "film.stack")
-            if requests.isEmpty {
-                empty
-            } else {
-                ForEach(requests) { request in
-                    Button {
-                        onOpen(request)
-                    } label: {
-                        RequestCard(request: request)
-                    }
-                    .buttonStyle(.plain)
-                }
+            HStack(alignment: .firstTextBaseline) {
+                FamilySectionTitle(text: "Your requests", symbol: "film.stack")
+                Spacer(minLength: 12)
+                Button("See all", action: onAll)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.sky)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("See all your requests")
             }
-            if total > requests.count {
-                NavigationLink {
-                    allRequests
-                } label: {
-                    HStack {
-                        Label("See all your requests (\(total))", systemImage: "list.bullet")
-                            .font(.title3.weight(.semibold))
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.35))
+            .padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(home.recent()) { request in
+                        Button {
+                            onOpen(request)
+                        } label: {
+                            card(request)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .familyCard(padding: 16)
-                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
             }
+            .scrollClipDisabled()
         }
-        .padding(.horizontal, 20)
     }
 
-    @ViewBuilder private var empty: some View {
-        if !loaded {
-            HStack {
-                Spacer()
-                ProgressView().tint(.white)
-                Spacer()
-            }
-            .padding(.vertical, 24)
-        } else {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(!canRequest
-                     ? "Paul still needs to finish setting you up before you can ask for things. You can look around already."
-                     : total > 0 ? "Nothing on its way right now. Search for a movie or show, and tap Get."
-                     : "Nothing asked for yet. Search for a movie or show, and tap Get.")
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.8))
-                if canRequest {
-                    Button(action: onSearch) {
-                        Label("Find something", systemImage: "magnifyingglass")
-                    }
-                    .buttonStyle(.bigQuiet)
+    private func card(_ request: FamilyRequest) -> some View {
+        HStack(spacing: 14) {
+            FamilyPoster(path: request.smallPosterURL, kind: request.kind, width: 46)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(request.displayTitle)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Text(request.status.label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(request.status.wordColor)
+                if request.status.stage == .downloading, let progress = request.status.progress {
+                    ProgressLine(value: progress, tint: Theme.bright)
                 }
             }
-            .familyCard()
+            Spacer(minLength: 0)
         }
+        .familyCard(padding: 12)
+        .frame(width: width)
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows more about it")
     }
 }
 
-/// Every request, from "See all your requests": ready, on its way, didn't
+/// Every request, from "See all": ready, on its way, didn't
 /// work out; newest first in each.
 struct AllRequestsView: View {
     let home: FamilyHomeModel
     let onOpen: (FamilyRequest) -> Void
+
+    init(home: FamilyHomeModel, onOpen: @escaping (FamilyRequest) -> Void) {
+        self.home = home
+        self.onOpen = onOpen
+    }
 
     var body: some View {
         ScrollView {
@@ -204,7 +190,7 @@ struct RequestCard: View {
     }
 }
 
-/// A row of posters: "New on Paul's TV", "You might like".
+/// A row of posters: "You might like".
 struct PosterShelf: View {
     let title: String
     let symbol: String
@@ -287,7 +273,7 @@ struct Celebration: View {
         .sensoryFeedback(.success, trigger: shown.count) { old, new in new > old }
         .task(id: ready.map(\.id)) {
             guard !ready.isEmpty else { return }
-            // Let the home screen settle first.
+            // Let the Library settle first.
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             let now = ready

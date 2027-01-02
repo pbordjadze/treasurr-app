@@ -16,11 +16,11 @@ final class FamilyAppModel {
     var alreadySignedIn = false
 
     enum Tab: Hashable {
-        case home, liveTV
+        case library, liveTV
     }
 
     /// The tab that shows. A notification can open one.
-    var tab = Tab.home
+    var tab = Tab.library
 
     /// Paul's TV itself, or Treasurr showing Paul what it looks like (its own
     /// Keychain item; Treasurr's cache and poster loader are left alone).
@@ -106,7 +106,7 @@ final class FamilyAppModel {
     func forget(notice: String?) {
         Keychain.delete(service: Self.service(role), account: Self.keychainAccount)
         account = nil
-        tab = .home
+        tab = .library
         self.notice = notice
         UserDefaults.standard.removeObject(forKey: FamilyHomeModel.seenKey)
         guard role == .app else { return }

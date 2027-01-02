@@ -1,7 +1,7 @@
 import SwiftUI
 import TreasurrKit
 
-/// Welcome or Home, in Paul's colors. Treasurr shows it too, as a preview.
+/// Welcome or the Library, in Paul's colors. Treasurr shows it too, as a preview.
 struct FamilyRoot: View {
     @Environment(FamilyAppModel.self) private var app
 
@@ -10,7 +10,7 @@ struct FamilyRoot: View {
         ZStack {
             NavyBackground()
             if let account = app.account {
-                FamilyHomeView()
+                FamilyTabs()
                     .id(account.device.id)
                     .transition(.opacity)
             } else {

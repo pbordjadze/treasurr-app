@@ -52,6 +52,8 @@ struct FamilyInviteTests {
             == "A check is already running; it takes a minute or two.")
         #expect(APIError.server(status: 502, code: "upstream_down", message: "Seerr didn't answer; try again in a minute").familyMessage
             == "Paul's TV isn't answering right now. Try again in a minute.")
+        #expect(APIError.server(status: 403, code: "limit", message: "that's your 1 season for 7 days; you can ask for more later").familyMessage
+            == "That's your 1 season for 7 days; you can ask for more later.")
         #expect(APIError.server(status: 409, code: "no_seerr_account", message: "").familyMessage.hasPrefix("Paul still needs"))
         // Wi-Fi only when it's the connection.
         #expect(APIError.transport("offline").familySymbol == "wifi.exclamationmark")
@@ -252,8 +254,8 @@ struct FamilyHomeTests {
         let day = 86_400.0
         let oct7 = GatewayDate.parse("2026-10-07T12:00:00Z")!
         // On its way first (newest first), then the rest of the last two
-        // weeks; three at most.
-        #expect(model.recent(now: oct7).map(\.id) == [43, 39, 42])
+        // weeks.
+        #expect(model.recent(now: oct7).map(\.id) == [43, 39, 42, 41, 40])
         // A month on, only what's still on its way.
         #expect(model.recent(now: oct7.addingTimeInterval(30 * day)).map(\.id) == [43, 39, 42])
 
@@ -288,6 +290,11 @@ struct FamilyHomeTests {
         """#.utf8))
         model.asked(request)
         #expect(model.requests.map(\.id) == [41, 43, 44, 39, 42, 40])
+        // A list that doesn't know yet follows the request; what's here stays so.
+        func listed(_ id: Int, _ stage: FamilyStatus.Stage) -> FamilyStatus.Stage {
+            model.status(of: FamilyTitle(kind: .movie, tmdbId: id, title: "", status: FamilyStatus(stage: stage))).stage
+        }
+        #expect(listed(157336, .none) == .approved && listed(157336, .ready) == .ready && listed(603, .none) == .none && model.hasMoving)
         #expect(model.picks[0].status.stage == .approved && model.picks[1].status.stage == FamilyStatus.Stage.none)
     }
 
@@ -300,6 +307,85 @@ struct FamilyHomeTests {
         await model.refresh(context)
         #expect((context.errors.first as? APIError)?.isUnauthorized == true)
         #expect(model.error?.familyMessage == "This account can't use Paul's TV any more.")
+    }
+}
+
+@Suite("Family: the library")
+@MainActor
+struct FamilyLibraryTests {
+    nonisolated static func title(_ id: Int, _ stage: String = "none") -> String {
+        #"{"kind": "movie", "tmdbId": \#(id), "title": "Film \#(id)", "status": {"stage": "\#(stage)"}}"#
+    }
+
+    nonisolated static func page(_ ids: [Int], next: Int? = nil) -> FakeGateway.Reply {
+        .body(200, #"{"titles": [\#(ids.map { title($0) }.joined(separator: ","))]\#(next.map { #", "next": \#($0)"# } ?? "")}"#)
+    }
+
+    @Test func goesOnAsTheyScroll() async {
+        let fake = FakeGateway { _, _, query in
+            switch query["page"] {
+            case nil: Self.page([1, 2, 2], next: 2)
+            case "2": Self.page([], next: 3)  // empty, but not the end
+            case "3": Self.page([2, 3], next: 4)
+            default: .body(502, #"{"error": {"code": "upstream_down", "message": "no"}}"#)
+            }
+        }
+        let context = FakeContext(fake)
+        let model = FamilyLibraryModel(cache: .disabled)
+        await model.more(context)  // nothing yet to go on from
+        #expect(await fake.recorder.requests.isEmpty)
+        await model.refresh(context)
+        #expect(model.titles.map(\.tmdbId) == [1, 2] && model.next == 2 && model.loaded)
+        await model.more(context)
+        #expect(model.titles.map(\.tmdbId) == [1, 2, 3] && model.next == 4 && !model.loading)
+        // A page that fails keeps the rest, and can be tried again.
+        await model.more(context)
+        #expect(model.titles.count == 3 && model.next == 4 && model.error != nil && !model.loading)
+        // Coming back keeps their place; pulling down starts over.
+        await model.refresh(context)
+        #expect(model.titles.count == 3 && model.next == 4 && model.error == nil)
+        await model.refresh(context, startOver: true)
+        #expect(model.titles.count == 2 && model.next == 2)
+    }
+
+    @Test func choices() async {
+        let fake = FakeGateway { _, _, query in
+            // "Everything" answers late, after the choice was made.
+            query.isEmpty ? .slow(Self.page([1])) : Self.page([9])
+        }
+        let context = FakeContext(fake)
+        let model = FamilyLibraryModel(cache: .disabled)
+        async let first: Void = model.refresh(context)
+        try? await Task.sleep(for: .milliseconds(50))
+        await model.show(FamilyLibraryFilter(kind: .tv, genre: .scifi, readyOnly: true), context)
+        await first
+        #expect(model.titles.map(\.tmdbId) == [9] && model.next == nil && !model.loading)
+        let url = await fake.recorder.requests.last?.url
+        let items = URLComponents(url: url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(Set(items.map { "\($0.name)=\($0.value ?? "")" }) == ["kind=tv", "genre=scifi", "ready=1"])
+
+        #expect(FamilyLibraryFilter().heading == "Everything" && FamilyLibraryFilter(readyOnly: true).heading == "Ready now")
+        #expect(FamilyLibraryFilter(kind: .movie).heading == "Movies")
+        #expect(FamilyLibraryFilter(kind: .tv, genre: .scifi, readyOnly: true).heading == "Sci-fi shows, ready now")
+        #expect(FamilyLibraryFilter(genre: .documentary).heading == "Documentary movies and shows")
+    }
+
+    @Test func opensOnTheLastCopy() async throws {
+        let cache = FamilyHomeTests.cache()
+        defer { cache.clear() }
+        let model = FamilyLibraryModel(cache: cache)
+        await model.refresh(FakeContext(FakeGateway { _, _, _ in Self.page([1, 2]) }))
+        let again = FamilyLibraryModel(cache: cache)
+        again.restore()
+        #expect(again.titles.count == 2 && again.loaded)
+        await again.refresh(FakeContext(FakeGateway { _, _, _ in .empty(503) }))
+        #expect(again.titles.count == 2 && again.error != nil)
+
+        let request = try APIClient.decode(FamilyRequest.self, from: Data(#"""
+        {"id": 1, "kind": "movie", "tmdbId": 2, "title": "Film 2", "created": "2026-10-06T03:00:00Z", "status": {"stage": "downloading", "progress": 0.45}}
+        """#.utf8))
+        again.asked(request)
+        #expect(again.titles.map(\.status.short) == ["Request", "45%"])
     }
 }
 
@@ -323,26 +409,113 @@ struct FamilyTitleTests {
 
     static let show = FamilyTitle(kind: .tv, tmdbId: 1396, title: "Breaking Bad", status: FamilyStatus(stage: .none))
 
+    static func me(movies: Int? = nil, seasons: Int? = nil, canRequest: Bool = true) -> FamilyMe {
+        FamilyMe(person: FamilyPerson(id: nil, name: "Viewer One"), liveTV: false, canRequest: canRequest,
+                 limits: FamilyLimits(movies: movies.map { .init(left: $0, of: 3, days: 7) }, seasons: seasons.map { .init(left: $0, of: 1, days: 7) }))
+    }
+
+    /// A show's page as the gateway sends it, with the given seasons.
+    static func page(_ stage: String, _ seasons: String, more: String = "") -> String {
+        """
+        {"kind": "tv", "tmdbId": 1396, "title": "Harbor Lane", "status": {"stage": "\(stage)"}, "genres": [], "requestedByYou": false,
+         "seasonList": [\(seasons)]\(more)}
+        """
+    }
+
     @Test func detailAndTheBigButton() async {
         let model = FamilyTitleModel(Self.show)
-        #expect(model.action(canRequest: true) == .ask("Get this show"))
-        #expect(model.action(canRequest: false) == .notSetUp)
+        #expect(model.action(nil) == .ask("Request"))
+        #expect(model.action(Self.me(canRequest: false)) == .notSetUp)
         await model.load(FakeContext(Self.gateway()))
         #expect(model.detail?.facts == "2008 · Show · 5 seasons")
         #expect(model.detail?.backdropURL == "https://image.tmdb.org/t/p/w780/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg")
+        #expect(model.seasons.isEmpty && model.canAskForNewest)
+        // Five seasons don't fit in a limit of one.
+        #expect(model.canAskForAll(nil) && !model.canAskForAll(Self.me(seasons: 1)))
 
         let movie = FamilyTitleModel(FamilyTitle(kind: .movie, tmdbId: 1061474, title: "Superman", status: FamilyStatus(stage: .none)))
         await movie.load(FakeContext(Self.gateway()))
         #expect(movie.detail?.facts == "2026 · Movie · 2 h 10 min")
         // "Comes out December 18" or "Comes out 18 December", by locale.
         #expect(movie.detail?.comesOut?.hasPrefix("Comes out ") == true && movie.detail?.comesOut?.contains("December") == true)
-        #expect(movie.action(canRequest: true) == .ask("Get it when it comes out"))
+        #expect(movie.action(Self.me(movies: 2, seasons: 0)) == .ask("Request"))
+        #expect(movie.action(Self.me(movies: 0)) == .limit("You've used your 3 movies for this week. You can ask for more in a few days."))
 
-        let partial = FamilyTitleModel(FamilyTitle(kind: .tv, tmdbId: 60059, title: "Better Call Saul", status: FamilyStatus(stage: .partial)))
-        #expect(partial.action(canRequest: true) == .askRest("Get the rest of the show"))
         let ready = FamilyTitleModel(FamilyTitle(kind: .movie, tmdbId: 27205, title: "Inception", status: FamilyStatus(stage: .ready)))
-        #expect(ready.action(canRequest: true) == .none)
+        #expect(ready.action(nil) == .none && ready.steps.isEmpty && !ready.isMoving)
         #expect(ready.status.explanation.contains("Open Jellyfin on your TV"))
+    }
+
+    @Test func seasonsOneByOne() async {
+        let body = Self.page("partial", """
+            {"number": 1, "episodes": 10, "ready": 10, "status": {"stage": "ready"}},
+            {"number": 2, "episodes": 8, "ready": 5, "status": {"stage": "partial"}},
+            {"number": 3, "episodes": 8, "ready": 0, "status": {"stage": "approved"}},
+            {"number": 4, "episodes": 0, "ready": 0, "status": {"stage": "none"}},
+            {"number": 5, "episodes": 1, "ready": 0, "status": {"stage": "none"}}
+            """)
+        let fake = FakeGateway { method, _, _ in
+            method == "POST"
+                ? .body(201, #"{"id": 50, "kind": "tv", "tmdbId": 1396, "title": "Harbor Lane", "created": "2026-10-06T03:00:00Z", "seasons": "Season 4", "status": {"stage": "approved"}}"#)
+                : .body(200, body)
+        }
+        let model = FamilyTitleModel(Self.show)
+        await model.load(FakeContext(fake))
+        #expect(model.seasons.map(\.facts) == ["All 10 episodes are ready", "5 of 8 episodes are ready", "On its way", "No episodes yet", "1 episode"])
+        #expect(model.action(nil) == .ask("Request the rest"))
+        #expect(model.canAskForAll(Self.me(seasons: 2)) && !model.canAskForAll(Self.me(seasons: 1)))
+        // Season 3 is on its way, so the page keeps looking.
+        #expect(model.isMoving && model.steps.isEmpty)
+        #expect(model.seasons.map { model.canAsk(for: $0, nil) } == [false, false, false, true, true])
+        #expect(!model.canAsk(for: model.seasons[3], Self.me(seasons: 0)))
+
+        await model.ask(.number(4), FakeContext(fake))
+        #expect(await fake.recorder.writes.last?.bodyText.contains(#""seasons":"4""#) == true)
+        // Another one right after, but not everything again.
+        #expect(await model.ask(.all, FakeContext(fake)) == nil)
+        #expect(await model.ask(.number(5), FakeContext(fake)) != nil)
+        #expect(await fake.recorder.writes.count == 2)
+    }
+
+    @Test func followsItUntilItsReady() async throws {
+        let count = Counter()
+        let fake = FakeGateway { _, _, _ in
+            let status = switch count.next() {
+            case 1: #"{"stage": "approved"}, "why": "no_copy""#
+            case 2: #"{"stage": "downloading", "progress": 0.45}"#
+            default: #"{"stage": "ready"}, "itemId": "abc""#
+            }
+            return .body(200, #"{"kind": "movie", "tmdbId": 7, "title": "Paper Boats", "genres": [], "requestedByYou": true, "status": \#(status)}"#)
+        }
+        let model = FamilyTitleModel(FamilyTitle(kind: .movie, tmdbId: 7, title: "Paper Boats", status: FamilyStatus(stage: .approved)))
+        await model.load(FakeContext(fake))
+        #expect(model.steps.map(\.state) == [.done, .now, .later] && model.steps[1].title == "Finding a copy")
+        #expect(model.detail?.reason?.hasPrefix("No good copy") == true)
+        await model.load(FakeContext(fake))
+        #expect(model.steps[1].title == "Downloading · 45%" && model.steps[1].progress == 0.45 && model.detail?.reason == nil)
+
+        let follow = Task { await model.follow(FakeContext(fake), every: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(200))
+        follow.cancel()
+        await follow.value
+        // Ready: it asked once more and then left it alone.
+        #expect(model.status.stage == .ready && model.detail?.asTitle.itemId == "abc" && !model.isMoving)
+        #expect(await fake.recorder.requests.count == 3)
+    }
+
+    @Test func reasonsInPlainWords() throws {
+        func reason(_ why: String) throws -> String? {
+            try APIClient.decode(FamilyTitleDetail.self, from: Data(Self.page("none", "", more: ", " + why).utf8)).reason
+        }
+        let notOut = try reason(#""why": "not_out", "whyDate": "2031-03-12""#)
+        #expect(notOut?.contains("March") == true && notOut?.contains("2031") == true)
+        #expect(try reason(#""why": "in_cinemas""#) == "It's only in cinemas for now. There's no date for home yet.")
+        #expect(try reason(#""why": "something_new""#) == nil)
+        #expect(FamilyTitleDetail.day("2031-03-12", now: GatewayDate.parse("2031-01-01T12:00:00Z")!)?.contains("2031") == false)
+        #expect(Self.me(movies: 1).limits?.sentence(for: .movie) == "You can request 1 more movie this week.")
+        #expect(Self.me(seasons: 2).limits?.sentence(for: .tv) == "You can request 2 more seasons this week.")
+        #expect(Self.me(seasons: 0).limits?.sentence(for: .tv) == "You've used your 1 season for this week. You can ask for more in a few days.")
+        #expect(Self.me().limits?.sentence(for: .tv) == nil)
     }
 
     @Test func askForTheNewestSeason() async throws {
@@ -351,14 +524,14 @@ struct FamilyTitleTests {
         let model = FamilyTitleModel(Self.show)
         let request = try #require(await model.ask(.latest, context))
         #expect(request.id == 50 && model.status.stage == .waiting)
-        #expect(model.action(canRequest: true) == .none)
-        #expect(model.doneMessage == "Done! Paul will take a look soon. You'll see it on your home screen.")
+        #expect(model.action(nil) == .none)
+        #expect(model.steps.map(\.state) == [.now, .later, .later])
         #expect(context.prompts.isEmpty)  // no Face ID in Paul's TV
         let body = try #require(await fake.recorder.writes.last?.httpBody)
         let sent = try JSONSerialization.jsonObject(with: body) as? [String: Any]
         #expect(sent?["kind"] as? String == "tv" && sent?["tmdbId"] as? Int == 1396 && sent?["seasons"] as? String == "latest")
 
-        // Asking twice from the same sheet does nothing.
+        // Asking twice from the same page does nothing.
         #expect(await model.ask(.all, context) == nil)
         #expect(await fake.recorder.writes.count == 1)
     }
@@ -372,7 +545,7 @@ struct FamilyTitleTests {
         await model.ask(.latest, FakeContext(fake))
         let body = try #require(await fake.recorder.writes.last?.httpBody)
         #expect(String(decoding: body, as: UTF8.self).contains("seasons") == false)
-        #expect(model.doneMessage?.hasPrefix("Done! It's on its way.") == true)
+        #expect(model.status.stage == .approved && model.steps.map(\.state) == [.done, .now, .later])
     }
 
     @Test func alreadyAskedForIsGoodNews() async {
@@ -393,7 +566,7 @@ struct FamilyTitleTests {
     @Test func declinedStaysDeclined() async {
         let model = FamilyTitleModel(FamilyTitle(kind: .tv, tmdbId: 1396, title: "Breaking Bad", status: FamilyStatus(stage: .declined)))
         await model.load(FakeContext(Self.gateway()))
-        #expect(model.status.stage == .declined && model.action(canRequest: true) == .none)
+        #expect(model.status.stage == .declined && model.action(nil) == .none)
     }
 
     @Test func search() async {
@@ -411,6 +584,10 @@ struct FamilyTitleTests {
         """#.utf8))
         model.asked(request!)
         #expect(model.results[1].status.stage == .waiting && model.results[0].status.stage == .ready)
+
+        // The Library's choices narrow what was found.
+        #expect(model.results(FamilyLibraryFilter(kind: .tv)).map(\.title) == ["Breaking Bad", "Better Call Saul"])
+        #expect(model.results(FamilyLibraryFilter(kind: .movie, readyOnly: true)).map(\.title) == ["Inception"])
 
         model.query = " "
         await model.search(context)
