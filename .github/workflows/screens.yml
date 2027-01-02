@@ -1,0 +1,33 @@
+name: Screens
+on:
+  push:
+    branches: [claude/project-thread-v7uxz7]
+permissions:
+  contents: read
+concurrency:
+  group: screens
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: ci/xcode.sh
+      - run: |
+          set -euo pipefail
+          brew install xcodegen && xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(x["udid"] for r in json.load(sys.stdin)["devices"].values() for x in r if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$UDID"
+          xcodebuild build -project Treasurr.xcodeproj -scheme Treasurr -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet CODE_SIGNING_ALLOWED=NO
+          mkdir -p demo shots && python3 ci/demo.py demo
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Treasurr.app
+          shot() { SIMCTL_CHILD_DEMO_DIR="$PWD/demo" SIMCTL_CHILD_DEMO_SCREEN="$1" xcrun simctl launch --terminate-running-process "$UDID" com.pbordjadze.treasurr; sleep 8; xcrun simctl io "$UDID" screenshot "shots/$2.png"; }
+          shot home warmup; shot home home; shot stats stats
+          xcrun simctl ui "$UDID" content_size extra-extra-extra-large
+          shot home home-large
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: shots}
