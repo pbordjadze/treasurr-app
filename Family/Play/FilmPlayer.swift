@@ -15,6 +15,8 @@ final class FilmPlayer {
     private(set) var paused = false
     /// Waiting for the picture.
     private(set) var waiting = true
+    /// Over AirPlay.
+    private(set) var onTV = false
 
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored var onLost: (@MainActor (PlayStart, Int) -> Void)?
@@ -32,6 +34,7 @@ final class FilmPlayer {
     /// Where a skip is going, until it's there.
     @ObservationIgnored private var heading: Double?
     @ObservationIgnored private var seeks = 0
+    @ObservationIgnored private var awake = UIBackgroundTaskIdentifier.invalid
 
     /// Waiting this long for the picture means it's stuck. The first one, or one
     /// after a skip, can take the server a while.
@@ -44,6 +47,9 @@ final class FilmPlayer {
     init() {
         // What's chosen here counts, not the phone's settings for captions.
         player.appliesMediaSelectionCriteriaAutomatically = false
+        // A screen over AirPlay gets the film itself, not a copy of this one.
+        player.allowsExternalPlayback = true
+        player.usesExternalPlaybackWhileExternalScreenIsActive = true
     }
 
     var seconds: Int { Int(heading ?? place) }
@@ -111,6 +117,7 @@ final class FilmPlayer {
     /// Twice a second. Returns for how many looks it has been waiting.
     private func look(at stream: PlayStart, waited: Int) -> Int {
         guard let item = player.currentItem else { return 0 }
+        lookForTV()
         if item.status == .failed {
             lost(stream)
             return 0
@@ -145,8 +152,13 @@ final class FilmPlayer {
         onPlace?(stream, seconds, paused)
     }
 
+    private func lookForTV() {
+        if player.isExternalPlaybackActive != onTV { onTV.toggle() }
+    }
+
     private func lost(_ stream: PlayStart) {
         guard stream == self.stream else { return }
+        lookForTV()
         onLost?(stream, seconds)
     }
 
@@ -219,7 +231,21 @@ final class FilmPlayer {
         return nil
     }
 
+    /// With the phone locked and the film on a TV, the system stops the app soon
+    /// after nothing plays: this gets it over the gap to what comes next.
+    func keepAwake(_ on: Bool) {
+        if awake != .invalid {
+            UIApplication.shared.endBackgroundTask(awake)
+            awake = .invalid
+        }
+        guard on else { return }
+        awake = UIApplication.shared.beginBackgroundTask(withName: "Next film") { [weak self] in
+            MainActor.assumeIsolated { self?.keepAwake(false) }
+        }
+    }
+
     func close() {
+        keepAwake(false)
         start(nil)
         player.pause()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

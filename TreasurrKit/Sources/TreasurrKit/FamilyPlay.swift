@@ -86,6 +86,40 @@ public struct FamilyTrack: Decodable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// A part people skip, in seconds.
+public struct FamilySkip: Decodable, Sendable, Hashable {
+    public enum Kind: String, Sendable {
+        case recap, intro, credits
+    }
+
+    /// nil: a newer server's.
+    public let kind: Kind?
+    public let from: Int
+    public let to: Int
+
+    private enum CodingKeys: CodingKey { case kind, from, to }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        kind = Kind(rawValue: try values.decode(String.self, forKey: .kind))
+        from = try values.decode(Int.self, forKey: .from)
+        to = try values.decode(Int.self, forKey: .to)
+    }
+}
+
+/// What the button for it does.
+public enum SkipOffer: Sendable, Hashable {
+    case to(Int, String)
+    case next
+
+    public var label: String {
+        switch self {
+        case .to(_, let label): label
+        case .next: "Next episode"
+        }
+    }
+}
+
 /// A film or episode playing on this phone. `url` is for the system player; it
 /// starts at `video.at`.
 public struct PlayStart: Decodable, Sendable, Hashable {
@@ -95,6 +129,21 @@ public struct PlayStart: Decodable, Sendable, Hashable {
     @OrEmpty public var sound: [FamilyTrack]
     @OrEmpty public var subtitles: [FamilyTrack]
     public let next: FamilyVideo?
+    @OrEmpty public var skips: [FamilySkip]
+
+    /// What can be skipped at this moment. Credits with nothing after them lead
+    /// to the next episode; after a film's there's nothing to skip to.
+    public func offer(at place: Double) -> SkipOffer? {
+        guard let skip = skips.first(where: { Double($0.from) <= place && place < Double($0.to) - 3 }) else { return nil }
+        switch skip.kind {
+        case .recap: return .to(skip.to, "Skip recap")
+        case .intro: return .to(skip.to, "Skip intro")
+        case .credits:
+            if skip.to < video.seconds { return .to(skip.to, "Skip credits") }
+            return next == nil ? nil : .next
+        case nil: return nil
+        }
+    }
 }
 
 struct FamilyVideoList: Decodable {

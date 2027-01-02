@@ -39,6 +39,8 @@ struct PlayView: View {
             .onChange(of: staysLit) { _, lit in
                 UIApplication.shared.isIdleTimerDisabled = lit
             }
+            .onChange(of: film.onTV, initial: true) { _, onTV in model.onTV = onTV }
+            .onChange(of: between, initial: true) { _, between in film.keepAwake(between) }
             .task(id: model.phase == .finished) { await goOn() }
     }
 
@@ -48,6 +50,15 @@ struct PlayView: View {
         case .starting, .recovering: true
         case .finished: countdown != nil
         case .idle, .failed: false
+        }
+    }
+
+    /// Nothing plays for a moment, but something is about to.
+    private var between: Bool {
+        switch model.phase {
+        case .starting, .recovering: true
+        case .finished: model.next != nil && model.goesOn
+        case .idle, .playing, .failed: false
         }
     }
 
@@ -70,7 +81,10 @@ struct PlayView: View {
     private func appeared() {
         ScreenTurning.allow(true)
         UIApplication.shared.isIdleTimerDisabled = true
-        film.onLost = { stream, place in Task { await model.lost(stream, at: place, app) } }
+        film.onLost = { stream, place in
+            model.onTV = film.onTV
+            Task { await model.lost(stream, at: place, app) }
+        }
         film.onEnd = { model.finished($0, app) }
         film.onPlace = { stream, place, paused in Task { await model.report(stream, at: place, paused: paused, app) } }
     }
@@ -82,7 +96,8 @@ struct PlayView: View {
     private func goOn() async {
         countdown = nil
         guard model.phase == .finished, model.next != nil, model.goesOn else { return }
-        for left in stride(from: 10, to: 0, by: -1) {
+        // With the phone locked there isn't long.
+        for left in stride(from: film.onTV ? 3 : 10, to: 0, by: -1) {
             countdown = left
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
         }
@@ -107,6 +122,8 @@ struct PlayView: View {
                 }
             }
             Spacer()
+            TVButton()
+                .frame(width: 44, height: 44)
             CloseButton(action: close)
                 .frame(minWidth: 44, minHeight: 44)
         }
@@ -117,12 +134,22 @@ struct PlayView: View {
     private var picture: some View {
         ZStack {
             FilmPicture(player: film, showing: model.stream != nil || model.phase == .starting)
+            if let offer = model.stream?.offer(at: film.place) {
+                Button(offer.label) { take(offer) }
+                    .buttonStyle(.creamSmall)
+                    // Clear of the system's own line at the bottom.
+                    .padding(.trailing, 16)
+                    .padding(.bottom, wide ? 72 : 48)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(.opacity)
+            }
             if model.stream == nil {
                 Color.black
                 cover
                     .padding(16)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: model.stream?.offer(at: film.place))
         .aspectRatio(16 / 9, contentMode: .fit)
         .frame(maxWidth: .infinity, maxHeight: wide ? .infinity : nil)
         .ignoresSafeArea(edges: wide ? .all : [])
@@ -145,6 +172,13 @@ struct PlayView: View {
             } else {
                 notice("That's the end.", button: "Close") { close() }
             }
+        }
+    }
+
+    private func take(_ offer: SkipOffer) {
+        switch offer {
+        case .to(let place, _): film.go(to: Double(place))
+        case .next: Task { await model.playNext(seen: true, app) }
         }
     }
 
@@ -192,6 +226,7 @@ struct PlayView: View {
                     buttons
                     choices
                 }
+                if film.onTV, model.stream != nil { LookNotice("Playing on your TV. Pause and skip here.", symbol: "tv") }
                 if let note = model.note { LookNotice(note, symbol: "info.circle") }
                 if model.subtitlesComing {
                     LookNotice("Getting the subtitles ready. The first time takes a few minutes, then they show up by themselves.", symbol: "captions.bubble")
