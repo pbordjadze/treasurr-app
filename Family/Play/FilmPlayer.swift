@@ -15,6 +15,8 @@ final class FilmPlayer {
     private(set) var paused = false
     /// Waiting for the picture.
     private(set) var waiting = true
+    /// Over AirPlay.
+    private(set) var onTV = false
 
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored var onLost: (@MainActor (PlayStart, Int) -> Void)?
@@ -44,6 +46,9 @@ final class FilmPlayer {
     init() {
         // What's chosen here counts, not the phone's settings for captions.
         player.appliesMediaSelectionCriteriaAutomatically = false
+        // A screen over AirPlay gets the film itself, not a copy of this one.
+        player.allowsExternalPlayback = true
+        player.usesExternalPlaybackWhileExternalScreenIsActive = true
     }
 
     var seconds: Int { Int(heading ?? place) }
@@ -126,6 +131,7 @@ final class FilmPlayer {
             if all.isFinite, all > 0 { length = all }
             if !subtitleSet { showSubtitle(item) }
         }
+        if player.isExternalPlaybackActive != onTV { onTV.toggle() }
         let stopped = player.timeControlStatus == .paused
         if stopped != paused {
             paused = stopped

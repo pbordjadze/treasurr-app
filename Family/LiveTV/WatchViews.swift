@@ -307,6 +307,8 @@ struct WatchView: View {
                 .font(.look(.title3))
                 .lineLimit(1)
             Spacer()
+            TVButton()
+                .frame(width: 44, height: 44)
             CloseButton { model.stop(app) }
                 .frame(minWidth: 44, minHeight: 44)
         }

@@ -24,7 +24,8 @@ private func started(_ n: Int, _ body: [String: Any]) -> String {
     {"id":"s\(n)","url":"https://example.com/treasurr/v1/play/s\(n)/index.m3u8",
      "video":\(episode(1, item == "e13" ? 3 : 2, at: body["at"] as? Int ?? 0)),
      "sound":[{"id":1,"name":"English","on":\(sound == 1)},{"id":2,"name":"Spanish","on":\(sound == 2)}],
-     "subtitles":[{"id":3,"name":"English"},{"id":4,"name":"Georgian","picture":true,"on":\(drawn == 4)},{"id":5,"name":"French","waits":true}]\(next)}
+     "subtitles":[{"id":3,"name":"English"},{"id":4,"name":"Georgian","picture":true,"on":\(drawn == 4)},{"id":5,"name":"French","waits":true}],
+     "skips":[{"kind":"recap","from":0,"to":30},{"kind":"intro","from":30,"to":90},{"kind":"new","from":100,"to":200},{"kind":"credits","from":2300,"to":2400}]\(next)}
     """
 }
 
@@ -218,6 +219,18 @@ struct FamilyPlayTests {
         #expect(model.subtitle?.name == "French" && model.subtitlesComing)
         await model.report(model.stream!, at: 5, paused: false, context)
         #expect(model.subtitle == nil && !model.subtitlesComing && model.note != nil)
+    }
+
+    @Test func skips() async {
+        let server = Server(), context = Context(server), model = FamilyPlayModel(recoverAfter: .zero)
+        await model.play(video(episode(1, 2)), context)
+        let stream = model.stream!
+        #expect(stream.offer(at: 5) == .to(30, "Skip recap") && stream.offer(at: 28) == nil)
+        #expect(stream.offer(at: 30.5)?.label == "Skip intro" && stream.offer(at: 95) == nil && stream.offer(at: 150) == nil)
+        #expect(stream.offer(at: 2310) == .next)
+        // The last episode: nothing to go to.
+        await model.playNext(context)
+        #expect(model.stream?.offer(at: 2310) == nil)
     }
 
     @Test func closedInBetween() async {
