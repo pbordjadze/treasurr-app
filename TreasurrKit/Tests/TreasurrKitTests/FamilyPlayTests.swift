@@ -34,6 +34,8 @@ private final class Server: @unchecked Sendable {
     private var starts: [[String: Any]] = []
     private var gone = false
     private var refusal: (Int, String)?
+    private var noDrawing = false
+    func stopDrawing() { lock.withLock { noDrawing = true } }
 
     var asked: [[String: Any]] { lock.withLock { starts } }
     func lose(_ lost: Bool) { lock.withLock { gone = lost } }
@@ -51,6 +53,11 @@ private final class Server: @unchecked Sendable {
                         return
                     }
                     let body = try! JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+                    if noDrawing, body["subtitles"] != nil {
+                        status = 409
+                        text = #"{"error":{"code":"busy","message":"no"}}"#
+                        return
+                    }
                     starts.append(body)
                     status = 201
                     text = started(starts.count, body)
@@ -164,6 +171,33 @@ struct FamilyPlayTests {
         await model.play(video(episode(1, 2)), Context(server))
         #expect(model.phase == .failed(FamilyPlayModel.message(.server(status: 409, code: "busy", message: ""))))
         #expect(model.video != nil)
+    }
+
+    /// Without those subtitles, rather than not at all.
+    @Test func subtitlesThatCantBeDrawn() async {
+        let server = Server(), model = FamilyPlayModel()
+        let context = Context(server)
+        await model.play(video(episode(1, 2)), context)
+        await model.choose(subtitle: model.subtitles[1], at: 70, context)
+        server.stopDrawing()
+        await model.playNext(context)
+        #expect(model.stream?.video.itemId == "e13" && model.subtitle == nil && model.note != nil)
+        await model.choose(subtitle: model.subtitles[1], at: 80, context)
+        #expect(model.stream?.video.at == 80 && model.subtitle == nil && model.note != nil)
+    }
+
+    /// Closed while another stream is being fetched: the old one still ends.
+    @Test func closedInBetween() async {
+        let server = Server(), model = FamilyPlayModel(recoverAfter: .seconds(60))
+        let context = Context(server)
+        await model.play(video(episode(1, 2)), context)
+        let stream = model.stream!
+        let lost = Task { await model.lost(stream, at: 90, context) }
+        await settle { model.phase == .recovering }
+        model.close(context)
+        await settle { model.stopped == 1 }
+        #expect(server.stops.count == 1 && server.stops[0].contains("at=90"))
+        lost.cancel()
     }
 
     @Test func toTheEnd() async {

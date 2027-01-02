@@ -153,6 +153,8 @@ final class FilmPlayer {
     private func ended(_ stream: PlayStart) {
         guard stream == self.stream else { return }
         // A broken one can end early.
+        let now = player.currentTime().seconds
+        if now.isFinite { place = now }
         if length > 0, place < length - 120 {
             onLost?(stream, seconds)
         } else {
@@ -177,7 +179,7 @@ final class FilmPlayer {
         let mine = seeks
         let near = CMTime(seconds: 2, preferredTimescale: 600)
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: near, toleranceAfter: near) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self, self.seeks == mine else { return }
                 self.heading = nil
                 self.tell()
@@ -188,6 +190,7 @@ final class FilmPlayer {
     /// Subtitles that aren't part of the picture are tracks of the stream.
     private func showSubtitle(_ item: AVPlayerItem) {
         subtitleSet = true
+        let chosen = subtitle
         let wanted = subtitle.flatMap { $0.picture ? nil : $0 }
         let texts = stream?.subtitles.filter { !$0.picture } ?? []
         Task { [weak self] in
@@ -196,23 +199,24 @@ final class FilmPlayer {
             if let wanted {
                 let options = group.options.filter { $0.mediaType == .subtitle || $0.mediaType == .text }
                 for candidate in options where option == nil {
-                    let names = (try? await Self.names(of: candidate)) ?? []
-                    if names.contains(wanted.name) { option = candidate }
+                    if await Self.name(of: candidate) == wanted.name { option = candidate }
                 }
-                // In the same order as the server's list.
+                // Else in the same order as the server's list. The phone's own
+                // name for it can be just the language, so that comes last.
                 if option == nil, options.count == texts.count, let n = texts.firstIndex(of: wanted) { option = options[n] }
+                option = option ?? options.first { $0.displayName == wanted.name }
             }
-            guard let self, self.player.currentItem === item else { return }
+            guard let self, self.player.currentItem === item, self.subtitle == chosen else { return }
             item.select(option, in: group)
         }
     }
 
-    private static func names(of option: AVMediaSelectionOption) async throws -> [String] {
-        var names = [option.displayName]
+    /// Its NAME in the playlist.
+    private static func name(of option: AVMediaSelectionOption) async -> String? {
         for item in option.commonMetadata where item.commonKey == .commonKeyTitle {
-            if let name = try await item.load(.stringValue) { names.append(name) }
+            if let name = try? await item.load(.stringValue) { return name }
         }
-        return names
+        return nil
     }
 
     func close() {
@@ -234,9 +238,13 @@ final class FilmPlayer {
 /// picture work the way they do everywhere else.
 struct FilmPicture: UIViewControllerRepresentable {
     let player: FilmPlayer
+    /// There's a picture. Without one the full screen goes, or it would hide
+    /// what the screen under it says.
+    let showing: Bool
 
-    init(player: FilmPlayer) {
+    init(player: FilmPlayer, showing: Bool) {
         self.player = player
+        self.showing = showing
     }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
@@ -248,7 +256,11 @@ struct FilmPicture: UIViewControllerRepresentable {
         return controller
     }
 
-    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if !showing, controller.presentedViewController != nil {
+            controller.dismiss(animated: true)
+        }
+    }
 
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {
         controller.player = nil

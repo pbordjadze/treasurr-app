@@ -109,6 +109,8 @@ public final class FamilyPlayModel {
     public private(set) var subtitles: [FamilyTrack] = []
     /// The subtitles that are on.
     public private(set) var subtitle: FamilyTrack?
+    /// Something they chose that didn't work, while the film plays on.
+    public private(set) var note: String?
     /// Counts what was stopped, once the server knows: lists of places change.
     public private(set) var stopped = 0
     /// The next episode may start by itself: not for ever with nobody there.
@@ -117,6 +119,8 @@ public final class FamilyPlayModel {
     /// This phone shows AV1 by itself. The app finds out.
     public var av1 = false
 
+    /// What the server keeps for this phone, also while another one is fetched.
+    private var held: PlayStart?
     /// Where it is, in seconds.
     private var at = 0
     private var run = 0
@@ -170,6 +174,7 @@ public final class FamilyPlayModel {
         sound = []
         subtitles = []
         subtitle = nil
+        note = nil
         at = place
         steadySince = place
         await start(as: .starting, context)
@@ -200,7 +205,11 @@ public final class FamilyPlayModel {
             if let wantedSound, let track = new.sound.first(where: { $0.name == wantedSound }), !track.on { better.sound = track.id }
             let drawn = new.subtitles.first { $0.name == wantedSubtitle && $0.picture }
             if let drawn, !drawn.on { better.subtitles = drawn.id }
-            if better != ask, mine == run { new = try await open(better, client) }
+            if better != ask, mine == run {
+                held = new
+                // Refused, the server keeps the first one going.
+                if let other = try? await open(better, client) { new = other } else if mine == run { note = Self.notNow }
+            }
             guard mine == run else {
                 // Closed in the meantime.
                 try? await client.familyStopPlaying(id: new.id, at: new.video.at)
@@ -208,6 +217,7 @@ public final class FamilyPlayModel {
             }
             context.noteSuccess()
             starting = nil
+            held = new
             self.video = new.video
             next = new.next
             self.sound = new.sound
@@ -219,6 +229,14 @@ public final class FamilyPlayModel {
         } catch {
             guard mine == run else { return }
             starting = nil
+            if ask.subtitles != nil {
+                // Without them, rather than not at all.
+                subtitle = nil
+                wantedSubtitle = nil
+                note = Self.notNow
+                await start(as: shown, sound: sound, context)
+                return
+            }
             guard let apiError = APIError.from(error) else {
                 phase = .failed("It didn't start. Try again in a minute.")
                 return
@@ -227,6 +245,8 @@ public final class FamilyPlayModel {
             phase = .failed(Self.message(apiError))
         }
     }
+
+    static let notNow = "That didn't work right now, so it plays without it. Try again later."
 
     private func open(_ ask: PlayAsk, _ client: APIClient) async throws -> PlayStart {
         let task = Task { try await client.familyPlay(ask) }
@@ -250,10 +270,8 @@ public final class FamilyPlayModel {
     public func report(_ stream: PlayStart, at place: Int, paused: Bool, _ context: any GatewayContext) async {
         guard phase == .playing(stream), let client = context.client else { return }
         at = place
-        if place - steadySince >= Self.steadyAfter || place < steadySince {
-            steadySince = place
-            recoveries = 0
-        }
+        if place - steadySince >= Self.steadyAfter { recoveries = 0 }
+        if place < steadySince || recoveries == 0 { steadySince = place }
         do {
             try await client.familyPlayProgress(id: stream.id, at: place, paused: paused)
         } catch {
@@ -267,7 +285,7 @@ public final class FamilyPlayModel {
         guard phase == .playing(stream) else { return }
         at = place
         guard recoveries < Self.maxRecoveries else {
-            stop(stream, context)
+            stop(context)
             phase = .failed("It keeps stopping. Try again in a minute, or watch it on your TV.")
             return
         }
@@ -278,13 +296,14 @@ public final class FamilyPlayModel {
     public func finished(_ stream: PlayStart, _ context: any GatewayContext) {
         guard phase == .playing(stream) else { return }
         at = stream.video.seconds
-        stop(stream, context)
+        stop(context)
         phase = .finished
     }
 
     public func choose(sound track: FamilyTrack, at place: Int, _ context: any GatewayContext) async {
         guard stream != nil, track.id != sound.first(where: \.on)?.id else { return }
         wantedSound = track.name
+        note = nil
         unattended = 0
         at = place
         await start(as: .starting, sound: track.id, context)
@@ -295,6 +314,7 @@ public final class FamilyPlayModel {
         guard stream != nil, track != subtitle else { return }
         let again = track?.picture == true || subtitle?.picture == true
         wantedSubtitle = track?.name
+        note = nil
         subtitle = track
         unattended = 0
         guard again else { return }
@@ -317,12 +337,13 @@ public final class FamilyPlayModel {
         // A start that still gets through ends by itself: nobody fetches it.
         starting?.cancel()
         starting = nil
-        if let stream { stop(stream, context) }
+        stop(context)
         phase = .idle
     }
 
-    private func stop(_ stream: PlayStart, _ context: any GatewayContext) {
-        guard let client = context.client else { return }
+    private func stop(_ context: any GatewayContext) {
+        guard let stream = held, let client = context.client else { return }
+        held = nil
         let place = at
         Task {
             try? await client.familyStopPlaying(id: stream.id, at: place)

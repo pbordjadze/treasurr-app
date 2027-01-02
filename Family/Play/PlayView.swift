@@ -37,10 +37,19 @@ struct PlayView: View {
             }
             .onChange(of: model.stream, initial: true) { film.load(model.stream, subtitle: model.subtitle) }
             .onChange(of: model.subtitle) { film.load(model.stream, subtitle: model.subtitle) }
-            .onChange(of: film.paused) { _, paused in
-                UIApplication.shared.isIdleTimerDisabled = !paused
+            .onChange(of: staysLit) { _, lit in
+                UIApplication.shared.isIdleTimerDisabled = lit
             }
             .task(id: model.phase == .finished) { await goOn() }
+    }
+
+    private var staysLit: Bool {
+        switch model.phase {
+        case .playing: !film.paused
+        case .starting, .recovering: true
+        case .finished: countdown != nil
+        case .idle, .failed: false
+        }
     }
 
     private var screen: some View {
@@ -108,7 +117,7 @@ struct PlayView: View {
 
     private var picture: some View {
         ZStack {
-            FilmPicture(player: film)
+            FilmPicture(player: film, showing: model.stream != nil || model.phase == .starting)
             if model.stream == nil {
                 Color.black
                 cover
@@ -187,6 +196,7 @@ struct PlayView: View {
                     buttons
                     choices
                 }
+                if let note = model.note { NoticeBanner(text: note, symbol: "info.circle") }
                 if let next = model.next, model.stream != nil {
                     Button {
                         Task { await model.playNext(app) }
