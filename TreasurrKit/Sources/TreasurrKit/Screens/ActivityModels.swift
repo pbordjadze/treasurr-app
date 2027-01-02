@@ -138,11 +138,22 @@ public final class DownloadsModel {
             : "Take \(name) off the list"
         let done = search ? "Looking for another \(name)" : remove ? "Deleted the download of \(name)" : "Took \(name) off the list"
         let result = await context.write(reason, done: done) { client in
+            // The server goes by the row's number alone, so make sure it still
+            // means the download that was on screen.
+            let now = try await client.arrQueue(item.app).0.records
+            let download = item.record.downloadId.nonEmpty
+            guard let row = now.first(where: { $0.id == item.queueId }),
+                row.downloadId.nonEmpty == download, row.title == item.record.title,
+                download == nil || now.count(where: { $0.downloadId == download }) <= others + 1
+            else {
+                throw APIError.server(
+                    status: 409, code: "queue_changed", message: "The list changed, so nothing was done. Look again.")
+            }
             try await client.arrUnqueue(item.app, queueId: item.queueId, remove: remove, block: block, search: search)
         }
         guard let result else { return false }
         outcome = result
-        if result.succeeded { await refresh(context) }
+        await refresh(context)
         return result.succeeded
     }
 

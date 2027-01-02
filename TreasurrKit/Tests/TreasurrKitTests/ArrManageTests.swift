@@ -316,6 +316,21 @@ struct ArrManageTests {
         #expect(await fake.recorder.writes.count == 4)
     }
 
+    @Test func queueRowReused() async throws {
+        let reads = Counter()
+        let fake = FakeGateway { method, path, _ in
+            guard method == "GET", path.contains("radarr") else { return .body(200, #"{"records":[]}"#) }
+            let title = reads.next() == 1 ? "Film A" : "Film B"
+            return .body(200, #"{"records":[{"id":7,"downloadId":"\#(title)","title":"\#(title)"}]}"#)
+        }
+        let context = FakeContext(fake)
+        let downloads = DownloadsModel(cache: .disabled)
+        await downloads.refresh(context)
+        let item = try #require(downloads.items.first)
+        #expect(await downloads.takeOff(item, remove: true, block: false, search: false, context) == false)
+        #expect(await fake.recorder.writes.isEmpty)
+    }
+
     @Test func refusedDeleteKeepsMonitoring() async throws {
         let fake = FakeGateway { method, path, _ in
             switch (method, path) {
