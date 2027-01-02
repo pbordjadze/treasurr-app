@@ -8,6 +8,7 @@ struct FamilyTabs: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var home = FamilyHomeModel()
     @State private var library = FamilyLibraryModel()
+    @State private var share = FamilyShareModel()
     @State private var channels = FamilyChannelsModel()
     @State private var help = FamilyHelpModel()
     @State private var watch = FamilyWatchModel()
@@ -26,7 +27,7 @@ struct FamilyTabs: View {
             if home.hasLiveTV { app.tab = tab }
         }) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: FamilyAppModel.Tab.library) {
-                LibraryView(home: home, library: library)
+                LibraryView(home: home, library: library, share: share)
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
@@ -42,13 +43,16 @@ struct FamilyTabs: View {
         .task(id: scenePhase) {
             home.restore()
             library.restore()
+            share.restore()
             channels.restore()
             replay.restore()
             watch.restore()
             guard scenePhase == .active else { return }
             async let titles: Void = library.refresh(app)
+            async let shared: Void = share.refresh(app)
             await home.refresh(app)
             await titles
+            await shared
             if home.hasLiveTV {
                 await channels.refresh(app)
                 await replay.refresh(app)
@@ -73,6 +77,7 @@ private enum LibraryRoute: Hashable {
 struct LibraryView: View {
     let home: FamilyHomeModel
     let library: FamilyLibraryModel
+    let share: FamilyShareModel
 
     @Environment(FamilyAppModel.self) private var app
     @State private var path: [LibraryRoute] = []
@@ -86,9 +91,10 @@ struct LibraryView: View {
         [GridItem(.adaptive(minimum: min(scaledPoster, 160)), spacing: 12, alignment: .top)]
     }
 
-    init(home: FamilyHomeModel, library: FamilyLibraryModel) {
+    init(home: FamilyHomeModel, library: FamilyLibraryModel, share: FamilyShareModel) {
         self.home = home
         self.library = library
+        self.share = share
     }
 
     private var searching: Bool { !search.trimmedQuery.isEmpty }
@@ -119,14 +125,16 @@ struct LibraryView: View {
             .modifier(LibraryTabBar(shown: home.hasLiveTV))
             .refreshable {
                 async let titles: Void = library.refresh(app, startOver: true)
+                async let shared: Void = share.refresh(app)
                 await home.refresh(app)
                 await titles
+                await shared
             }
             .navigationDestination(for: LibraryRoute.self) { route in
                 Group {
                     switch route {
                     case .title(let title):
-                        TitlePage(title: title, home: home, onAsked: asked)
+                        TitlePage(title: title, home: home, share: share, onAsked: asked)
                     case .requests:
                         AllRequestsView(home: home) { path.append(.title($0.asTitle)) }
                     }
@@ -143,6 +151,7 @@ struct LibraryView: View {
             guard !Task.isCancelled else { return }
             await search.search(app)
         }
+        .task(id: app.titleToOpen) { await openTitle() }
         .onChange(of: filter) { _, new in
             Task { await library.show(new, app) }
         }
@@ -152,6 +161,22 @@ struct LibraryView: View {
     private var problem: APIError? {
         if searching, let error = search.error { return error }
         return home.error ?? (library.titles.isEmpty ? nil : library.error)
+    }
+
+    /// A tapped notification is about a title: its page.
+    private func openTitle() async {
+        guard let wanted = app.titleToOpen, let client = app.client else { return }
+        do {
+            let detail = try await client.familyTitle(wanted.kind, wanted.tmdbId)
+            guard !Task.isCancelled else { return }
+            settings = false
+            path = [.title(detail.asTitle)]
+        } catch {
+            // The Library is open, and has it in its rows.
+            guard !Task.isCancelled else { return }
+            _ = app.report(error)
+        }
+        app.titleToOpen = nil
     }
 
     private func asked(_ request: FamilyRequest) {
@@ -284,6 +309,12 @@ struct LibraryView: View {
             }
             .buttonStyle(.bigQuiet)
             .padding(.horizontal, 20)
+        }
+        if !share.sent.isEmpty {
+            SentSection(share: share) { path.append(.title($0)) }
+        }
+        if !share.leaving.isEmpty {
+            LeavingSection(share: share) { path.append(.title($0)) }
         }
         if !home.picks.isEmpty {
             PosterShelf(title: "You might like", symbol: "heart.fill", titles: home.picks) { path.append(.title($0)) }

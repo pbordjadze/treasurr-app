@@ -5,16 +5,19 @@ import TreasurrKit
 /// it arrive.
 struct TitlePage: View {
     let home: FamilyHomeModel
+    let share: FamilyShareModel
     let onAsked: (FamilyRequest) -> Void
 
     @Environment(FamilyAppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: FamilyTitleModel
     @State private var choosingSeasons = false
+    @State private var sending = false
 
-    init(title: FamilyTitle, home: FamilyHomeModel, onAsked: @escaping (FamilyRequest) -> Void) {
+    init(title: FamilyTitle, home: FamilyHomeModel, share: FamilyShareModel, onAsked: @escaping (FamilyRequest) -> Void) {
         _model = State(initialValue: FamilyTitleModel(title))
         self.home = home
+        self.share = share
         self.onAsked = onAsked
     }
 
@@ -40,6 +43,9 @@ struct TitlePage: View {
             } message: {
                 Text(howMuchNote)
             }
+            .sheet(isPresented: $sending) {
+                SendSheet(title: model.detail?.asTitle ?? title, friends: share.friends)
+            }
     }
 
     private var page: some View {
@@ -50,6 +56,8 @@ struct TitlePage: View {
                     heading
                     status
                     action
+                    leaving
+                    send
                     notes
                     about
                     seasons
@@ -73,6 +81,40 @@ struct TitlePage: View {
         // Up here, where it's seen, not under the overview.
         if let error = model.error, model.detail == nil {
             NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
+        }
+    }
+
+    /// It goes soon: keep it, right here.
+    @ViewBuilder private var leaving: some View {
+        if let item = share.leaving(title) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    Image(systemName: "clock")
+                        .font(.title3)
+                        .foregroundStyle(Theme.gold)
+                        .accessibilityHidden(true)
+                    LeavingWords(item: item, share: share)
+                    Spacer(minLength: 0)
+                    KeepButton(item: item, share: share)
+                }
+                if let problem = share.problem {
+                    Text(problem)
+                        .font(.callout)
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+            }
+            .familyCard(padding: 14)
+        }
+    }
+
+    @ViewBuilder private var send: some View {
+        if !share.friends.isEmpty {
+            Button {
+                sending = true
+            } label: {
+                Label("Send to someone", systemImage: "paperplane")
+            }
+            .buttonStyle(.bigQuiet)
         }
     }
 
