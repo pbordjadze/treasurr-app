@@ -26,13 +26,19 @@ xcodebuild build -project Treasurr.xcodeproj -scheme "$app" -configuration Debug
 python3 ci/pretend-server.py > screenshots/server.log 2>&1 &
 trap 'kill %1' EXIT
 
-# A new phone on the newest iOS: the runner image's own ones can hang.
-read -r type runtime < <(xcrun simctl list runtimes -j | python3 -c '
-import json, re, sys
-ios = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
-r = max(ios, key=lambda r: [int(n) for n in r["version"].split(".")])
-pros = [t for t in r["supportedDeviceTypes"] if re.fullmatch(r"iPhone \d+ Pro", t["name"])]
-print(max(pros, key=lambda t: int(t["name"].split()[1]))["identifier"], r["identifier"])')
+# A new phone on the newest iOS that runs an iPhone Pro: the runner image's own ones can hang, and
+# the very newest iOS there may only run one special device.
+read -r type runtime < <(python3 -c '
+import json, re, subprocess
+def sim(kind): return json.loads(subprocess.check_output(["xcrun", "simctl", "list", kind, "-j"]))[kind]
+every = sim("devicetypes")
+ios = [r for r in sim("runtimes") if r["platform"] == "iOS" and r["isAvailable"]]
+for r in sorted(ios, key=lambda r: [int(n) for n in r["version"].split(".")], reverse=True):
+    pros = [t for t in r.get("supportedDeviceTypes") or every if re.fullmatch(r"iPhone \d+ Pro", t["name"])]
+    if pros:
+        print(max(pros, key=lambda t: int(t["name"].split()[1]))["identifier"], r["identifier"])
+        break
+')
 step "boot $type $runtime"
 phone=$(xcrun simctl create Pictures "$type" "$runtime")
 limit 480 xcrun simctl bootstatus "$phone" -b > /dev/null
