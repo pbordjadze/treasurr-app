@@ -42,6 +42,19 @@ struct FamilySuggestTests {
         #expect(again.rows.count == 3)
     }
 
+    @Test func whatIsHereHasItsOwnRow() async {
+        let cache = FamilyHomeTests.cache()
+        defer { cache.clear() }
+        let model = FamilySuggestModel(cache: cache)
+        let fake = FakeGateway { _, _, _ in
+            .body(200, #"{"rows": [{"titles": [\#(Self.title(1))]}, {"here": true, "titles": [\#(Self.title(2)), \#(Self.title(3))]}]}"#)
+        }
+        await model.refresh(FakeContext(fake))
+        #expect(model.rows.map(\.heading) == ["You might like", "Here, and new to you"])
+        #expect(model.rows[1].with([]).here)
+        #expect(await fake.recorder.requests.first?.url?.query == "here=1")
+    }
+
     @Test func notForMe() async {
         let model = FamilySuggestModel(cache: .disabled)
         let fake = Self.gateway()

@@ -28,7 +28,7 @@ struct FamilyTabs: View {
             if home.hasLiveTV { app.tab = tab }
         }) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: FamilyAppModel.Tab.library) {
-                LibraryView(home: home, library: library, share: share, suggest: suggest)
+                FamilyLibraryView(home: home, library: library, share: share, suggest: suggest)
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
@@ -74,21 +74,21 @@ struct FamilyTabs: View {
 }
 
 /// Where the Library's stack can go.
-private enum LibraryRoute: Hashable {
+private enum FamilyLibraryRoute: Hashable {
     case title(FamilyTitle)
     case requests
 }
 
 /// Everything in one list: what's here says Watch, the rest Request. Search
 /// and the choices on top narrow it.
-struct LibraryView: View {
+struct FamilyLibraryView: View {
     let home: FamilyHomeModel
     let library: FamilyLibraryModel
     let share: FamilyShareModel
     let suggest: FamilySuggestModel
 
     @Environment(FamilyAppModel.self) private var app
-    @State private var path: [LibraryRoute] = []
+    @State private var path: [FamilyLibraryRoute] = []
     @State private var filter = FamilyLibraryFilter()
     @State private var search = FamilySearchModel()
     @State private var settings = false
@@ -140,7 +140,7 @@ struct LibraryView: View {
                 await titles
                 await shared
             }
-            .navigationDestination(for: LibraryRoute.self) { route in
+            .navigationDestination(for: FamilyLibraryRoute.self) { route in
                 Group {
                     switch route {
                     case .title(let title):
@@ -335,7 +335,7 @@ struct LibraryView: View {
             PosterShelf(title: "You might like", symbol: "heart.fill", titles: home.picks, onOpen: open)
         }
         ForEach(suggest.rows) { row in
-            PosterShelf(title: row.heading, symbol: row.because == nil ? "heart.fill" : "sparkles", titles: row.titles, onOpen: open) { title in
+            PosterShelf(title: row.heading, symbol: row.symbol, titles: row.titles, onOpen: open) { title in
                 Task { await suggest.notForMe(title, app) }
             }
         }
@@ -409,7 +409,7 @@ struct LibraryView: View {
                         typing = false
                         path.append(.title(title))
                     } label: {
-                        LibraryPoster(title: title, status: home.status(of: title))
+                        FamilyLibraryPoster(title: title, status: home.status(of: title))
                     }
                     .buttonStyle(.plain)
                 }
@@ -429,7 +429,7 @@ struct LibraryView: View {
 }
 
 /// A poster, and the one word that says what it can do for you.
-private struct LibraryPoster: View {
+private struct FamilyLibraryPoster: View {
     let title: FamilyTitle
     let status: FamilyStatus
 
