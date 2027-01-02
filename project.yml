@@ -81,7 +81,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UIUserInterfaceStyle: Dark
         # Picture in picture, and sound that goes on behind other apps.
         UIBackgroundModes:
           - audio

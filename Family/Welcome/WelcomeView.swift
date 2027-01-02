@@ -24,6 +24,8 @@ struct WelcomeView: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .background { NightSky(moon: 88, rise: 0.14).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .animation(.spring(duration: 0.4), value: join.invite)
         .task(id: app.pendingInvite) {
             guard let invite = app.pendingInvite else { return }
@@ -42,18 +44,22 @@ struct WelcomeView: View {
 
     private var content: some View {
         VStack(spacing: 28) {
-            Spacer(minLength: 32)
-            FamilyMark(size: 108)
-            VStack(spacing: 10) {
+            Spacer(minLength: 150)
+            VStack(spacing: 12) {
                 Text("Paul's TV")
-                    .font(.largeTitle.bold())
-                Text("Ask for movies and shows, and see when they're ready to watch.")
+                    .font(.system(.largeTitle, design: .serif, weight: .bold))
+                    .scaleEffect(1.25)
+                    .padding(.bottom, 2)
+                Capsule().fill(Look.gold).frame(width: 64, height: 3)
+                    .accessibilityHidden(true)
+                Text("Movies, shows and live TV. If it isn't here yet, ask for it.")
                     .font(.title3)
-                    .foregroundStyle(.white.opacity(0.75))
                     .multilineTextAlignment(.center)
+                    .padding(.top, 6)
             }
+            .foregroundStyle(Look.cream)
             if let notice = app.notice, join.invite == nil {
-                NoticeBanner(text: notice, symbol: "info.circle")
+                skyNote(notice)
             }
             if join.invite != nil {
                 JoinCard(join: join)
@@ -90,7 +96,7 @@ struct WelcomeView: View {
                 } label: {
                     Label("Scan Paul's code", systemImage: "qrcode.viewfinder")
                 }
-                .buttonStyle(.big)
+                .buttonStyle(.cream)
             }
             Button {
                 join.clearProblem()
@@ -99,16 +105,26 @@ struct WelcomeView: View {
             } label: {
                 Label("Sign in with your TV account", systemImage: "person.crop.circle")
             }
-            .buttonStyle(BigButtonStyle(prominent: !DataScannerViewController.isSupported))
+            .buttonStyle(DataScannerViewController.isSupported ? LookButtonStyle.veil : .cream)
             if let problem = cameraNote ?? join.problem {
-                NoticeBanner(text: problem, symbol: "exclamationmark.circle")
+                skyNote(problem)
             }
             Text("Got a link from Paul in a message? Just tap it.")
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Look.cream.opacity(0.85))
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)
         }
+    }
+
+    private func skyNote(_ text: String) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(Look.cream)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: Look.radius, style: .continuous))
     }
 }
 
@@ -122,24 +138,23 @@ private struct JoinCard: View {
             if join.checking {
                 ProgressView()
                     .controlSize(.large)
-                    .tint(.white)
                 Text("Checking your invite…")
                     .font(.title3)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(Look.quiet)
             } else if let preview = join.preview {
                 Image(systemName: "person.crop.circle.badge.checkmark")
                     .font(.system(size: 44))
-                    .foregroundStyle(Theme.sky)
+                    .foregroundStyle(Look.accent)
                     .symbolEffect(.bounce, value: preview.person.name)
                 Text("Join as \(preview.person.firstName)?")
-                    .font(.title.bold())
+                    .font(.look(.title))
                     .multilineTextAlignment(.center)
                 Text("This invite is for \(preview.person.name). It works once, on this \(ThisDevice.word).")
                     .font(.body)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Look.quiet)
                     .multilineTextAlignment(.center)
                 if let problem = join.problem {
-                    NoticeBanner(text: problem, symbol: "exclamationmark.circle")
+                    LookNotice(problem, symbol: "exclamationmark.circle")
                 }
                 Button {
                     Task {
@@ -149,23 +164,23 @@ private struct JoinCard: View {
                     }
                 } label: {
                     if join.working {
-                        ProgressView().tint(Theme.navy)
+                        ProgressView()
                     } else {
                         Text("Join")
                     }
                 }
-                .buttonStyle(.big)
+                .buttonStyle(.main)
                 .disabled(join.working)
                 Button("Not you? Ask Paul for your own invite.") {
                     join.cancelInvite()
                     app.pendingInvite = nil
                 }
                 .font(.callout)
-                .foregroundStyle(Theme.sky)
+                .foregroundStyle(Look.accent)
             } else {
                 Image(systemName: "envelope.badge.shield.half.filled")
                     .font(.system(size: 40))
-                    .foregroundStyle(Theme.gold)
+                    .foregroundStyle(Look.warn)
                 Text(join.problem ?? "That invite didn't work.")
                     .font(.title3)
                     .multilineTextAlignment(.center)
@@ -173,10 +188,10 @@ private struct JoinCard: View {
                     join.cancelInvite()
                     app.pendingInvite = nil
                 }
-                .buttonStyle(.bigQuiet)
+                .buttonStyle(.quiet)
             }
         }
-        .familyCard(padding: 24)
+        .lookCard(24)
     }
 
     /// iPads get "Mom's iPad"; the server calls phones "Mom's phone".
@@ -212,12 +227,12 @@ struct SignInView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Use the name and password you use for Paul's TV on your TV.")
                         .font(.title3)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(Look.quiet)
                     if app.server == nil {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Server address (from Paul)")
                                 .font(.headline)
-                            TextField("Server address", text: $serverText, prompt: Text.familyPrompt("example.com/treasurr"))
+                            TextField("Server address", text: $serverText, prompt: Text("example.com/treasurr"))
                                 .textContentType(.URL)
                                 .keyboardType(.URL)
                                 .textInputAutocapitalization(.never)
@@ -225,51 +240,51 @@ struct SignInView: View {
                                 .focused($field, equals: .server)
                                 .submitLabel(.next)
                                 .onSubmit { field = .name }
-                                .familyField()
+                                .lookField()
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Name")
                             .font(.headline)
-                        TextField("Name", text: $join.username, prompt: Text.familyPrompt("Your name on the TV"))
+                        TextField("Name", text: $join.username, prompt: Text("Your name on the TV"))
                             .textContentType(.username)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .focused($field, equals: .name)
                             .submitLabel(.next)
                             .onSubmit { field = .password }
-                            .familyField()
+                            .lookField()
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Password")
                             .font(.headline)
-                        SecureField("Password", text: $join.password, prompt: Text.familyPrompt("Password"))
+                        SecureField("Password", text: $join.password, prompt: Text("Password"))
                             .textContentType(.password)
                             .focused($field, equals: .password)
                             .submitLabel(.go)
                             .onSubmit { signIn() }
-                            .familyField()
+                            .lookField()
                     }
                     if let problem = join.problem {
-                        NoticeBanner(text: problem, symbol: "exclamationmark.circle")
+                        LookNotice(problem, symbol: "exclamationmark.circle")
                     }
                     Button(action: signIn) {
                         if join.working {
-                            ProgressView().tint(Theme.navy)
+                            ProgressView()
                         } else {
                             Text("Sign in")
                         }
                     }
-                    .buttonStyle(.big)
+                    .buttonStyle(.main)
                     .disabled(!join.canSignIn || server == nil)
                     Text("Forgot it? Paul can send you an invite link instead.")
                         .font(.callout)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Look.quiet)
                 }
                 .padding(24)
                 .readableWidth(560)
             }
-            .background(NavyBackground())
+            .background(Paper())
             .navigationTitle("Sign in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -279,8 +294,6 @@ struct SignInView: View {
             }
             .onAppear { field = app.server == nil ? .server : .name }
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 
     private func signIn() {

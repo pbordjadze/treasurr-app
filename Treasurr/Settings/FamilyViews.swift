@@ -12,11 +12,11 @@ struct FamilyPeopleView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if model.unavailable {
                 Section {
                     Text("The gateway doesn't have the family app yet. Deploy treasurr-api with D22 on the server.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             if let error = model.error {
@@ -47,7 +47,7 @@ struct FamilyPeopleView: View {
                     }
                 }
             } header: {
-                Text("Paul's TV")
+                ListHeading("Paul's TV")
             } footer: {
                 Text("An invite is a QR code and a link for one person. It works once, for a week. Whoever opens it first joins as that person, so send it only to them.")
             }
@@ -55,10 +55,10 @@ struct FamilyPeopleView: View {
                 Section {
                     ForEach(model.homeOnly) { person in
                         Text(person.name)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                 } header: {
-                    Text("Home only")
+                    ListHeading("Home only")
                 } footer: {
                     Text("Jellyfin lets these accounts in only from the home network. Turn on remote access for one in Jellyfin to invite them.")
                 }
@@ -98,7 +98,7 @@ private struct PersonRow: View {
                     Text("Invite")
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.quietSmall)
             .disabled(inviting)
         }
         .padding(.vertical, 2)
@@ -106,13 +106,13 @@ private struct PersonRow: View {
 
     @ViewBuilder private var tags: some View {
         if person.devices > 0 {
-            Tag(text: person.devices == 1 ? "Has the app" : "On \(person.devices) devices", color: .green)
+            Tag(text: person.devices == 1 ? "Has the app" : "On \(person.devices) devices", color: Look.good)
         }
         if !person.seerr {
-            Tag(text: "No Seerr account", color: .orange)
+            Tag(text: "No Seerr account", color: Look.warn)
         }
         if person.liveTV {
-            Tag(text: "Live TV", color: .accentColor)
+            Tag(text: "Live TV", color: Look.accent)
         }
     }
 }
@@ -123,7 +123,7 @@ private struct Tag: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.semibold))
+            .font(.caption.weight(.semibold))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 6)
@@ -149,7 +149,7 @@ private struct InviteSheet: View {
             ScrollView {
                 VStack(spacing: 20) {
                     Text("Invite for \(link.person.name)")
-                        .font(.title2.bold())
+                        .font(.look(.title2))
                     if let image = QRCode.image(link.url) {
                         Image(uiImage: image)
                             .interpolation(.none)
@@ -162,15 +162,14 @@ private struct InviteSheet: View {
                     }
                     Text("They scan it with the Camera, install Paul's TV from TestFlight, and tap Open. Works once, until \(link.expires.formatted(date: .abbreviated, time: .shortened)).")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                         .multilineTextAlignment(.center)
                     if let url = URL(string: link.url) {
                         ShareLink(item: url, message: Text("Your invite to Paul's TV. Tap the link on your phone or iPad:")) {
                             Label("Send the link", systemImage: "square.and.arrow.up")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.main)
                     }
                     Button {
                         UIPasteboard.general.string = link.url
@@ -179,8 +178,7 @@ private struct InviteSheet: View {
                         Label(copied ? "Copied" : "Copy the link", systemImage: copied ? "checkmark" : "doc.on.doc")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.quiet)
                     .sensoryFeedback(.success, trigger: copied) { _, new in new }
                     .task(id: copied) {
                         guard copied else { return }
@@ -190,6 +188,7 @@ private struct InviteSheet: View {
                 }
                 .padding(24)
             }
+            .background(Paper())
             .navigationTitle("Invite")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -222,11 +221,11 @@ struct HelperReportsView: View {
     init() {}
 
     var body: some View {
-        List {
+        LookList {
             if model.unavailable {
                 Section {
                     Text("The gateway doesn't have the Live TV helper yet.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             if let error = model.error {
@@ -239,7 +238,7 @@ struct HelperReportsView: View {
                     if model.reports.isEmpty, model.error == nil {
                         if model.loaded {
                             Text("No checks yet. They show up here when someone taps “Live TV acting up?” in Paul's TV.")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Look.quiet)
                         } else {
                             HStack {
                                 Spacer()
@@ -278,8 +277,8 @@ private struct HelperReportRow: View {
                     .font(.body.weight(.semibold))
                 Spacer()
                 Text(report.created.formatted(.relative(presentation: .named)))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
             Text(report.problemLabel)
                 .font(.subheadline)
@@ -287,13 +286,13 @@ private struct HelperReportRow: View {
                 switch report.status {
                 case "checking":
                     Label("Checking", systemImage: "hourglass")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Look.warn)
                 case "failed":
                     Label("Didn't finish", systemImage: "xmark.circle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Look.bad)
                 default:
                     Label(report.fixed ? "Fixed" : "Looked into", systemImage: report.fixed ? "wand.and.stars" : "checkmark.circle")
-                        .foregroundStyle(report.fixed ? Color.green : Color.secondary)
+                        .foregroundStyle(report.fixed ? Look.good : Look.quiet)
                 }
             }
             .font(.caption.weight(.semibold))
@@ -306,7 +305,7 @@ private struct HelperReportView: View {
     let report: HelperReport
 
     var body: some View {
-        List {
+        LookList {
             Section {
                 LabeledContent("Who", value: report.person.name)
                 LabeledContent("Problem", value: report.problemLabel)
@@ -314,53 +313,53 @@ private struct HelperReportView: View {
             }
             // Sentences get their own rows, not a narrow right-hand column.
             if let note = report.note, !note.isEmpty {
-                Section("Their note") {
+                ListSection("Their note") {
                     Text(note)
                 }
             }
             if let summary = report.summary {
-                Section("What's going on") {
+                ListSection("What's going on") {
                     Text(summary)
                 }
             }
             if let cause = report.likelyCause, !cause.isEmpty {
-                Section("Likely cause") {
+                ListSection("Likely cause") {
                     Text(cause)
                 }
             }
             if !report.actions.isEmpty {
-                Section("What it did") {
+                ListSection("What it did") {
                     ForEach(report.actions, id: \.self) { action in
                         VStack(alignment: .leading, spacing: 2) {
                             Label(action.label, systemImage: action.ok ? "checkmark.circle.fill" : "xmark.circle")
-                                .foregroundStyle(action.ok ? Color.green : Color.secondary)
+                                .foregroundStyle(action.ok ? Look.good : Look.quiet)
                             Text(action.detail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.footnote)
+                                .foregroundStyle(Look.quiet)
                         }
                     }
                 }
             }
             if !report.findings.isEmpty {
-                Section("Findings") {
+                ListSection("Findings") {
                     ForEach(report.findings, id: \.self) { Text($0).font(.callout) }
                 }
             }
             if !report.suggestions.isEmpty {
-                Section("Suggestions for you") {
+                ListSection("Suggestions for you") {
                     ForEach(report.suggestions, id: \.self) { Text($0).font(.callout) }
                 }
             }
             if let message = report.message {
-                Section("What they saw") {
+                ListSection("What they saw") {
                     Text(message)
                 }
             }
             if let error = report.error {
-                Section("Error") {
+                ListSection("Error") {
                     Text(error)
                         .font(.callout.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             }
         }

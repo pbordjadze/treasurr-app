@@ -23,7 +23,7 @@ private struct NoteButtonModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showing = true
                     } label: {
@@ -44,7 +44,7 @@ enum NoteScreen {
         case "home": return "Home"
         case "stats": return "Stats"
         case "requests": return "Requests"
-        case "activity": return "Activity"
+        case "activity": return "Downloads"
         case "livetv": return "Live TV"
         case "replay": return "Live TV's remote"
         case "settings": return "Settings"
@@ -84,7 +84,7 @@ struct NoteSheet: View {
                     .focused($focused)
                     .scrollContentBackground(.hidden)
                     .padding(8)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Look.surface, in: RoundedRectangle(cornerRadius: Look.radius, style: .continuous))
                     .overlay(alignment: .topLeading) {
                         if text.isEmpty {
                             Text("What did you notice? It's kept for the next time we work on Treasurr. Nothing happens now.")
@@ -97,17 +97,17 @@ struct NoteSheet: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Look.bad)
                 }
                 HStack {
                     Text("From \(NoteScreen.name(screen))")
                     Spacer()
                     Text("\(trimmed.unicodeScalars.count)/\(Note.maxLength)")
-                        .foregroundStyle(tooLong ? Color.red : Color.secondary)
+                        .foregroundStyle(tooLong ? Look.bad : Look.quiet)
                         .monospacedDigit()
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
             }
             .padding()
             .navigationTitle("Note an idea")
@@ -161,11 +161,11 @@ struct NotesListView: View {
     @State private var showNew = false
 
     var body: some View {
-        List {
+        LookList {
             if let error {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Look.bad)
                 }
             }
             let open = notes.filter { $0.done == nil }
@@ -175,7 +175,7 @@ struct NotesListView: View {
                     EmptyView()  // the error above says it
                 } else if open.isEmpty, loaded {
                     Text("Nothing noted yet. Tap the lightbulb on any screen when something's worth changing.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 } else if open.isEmpty {
                     HStack {
                         Spacer()
@@ -190,12 +190,12 @@ struct NotesListView: View {
                     Task { await delete(offsets.map { open[$0] }) }
                 }
             } header: {
-                Text("Waiting")
+                ListHeading("Waiting")
             } footer: {
                 Text("Kept on the server for the next time we work on Treasurr.")
             }
             if !done.isEmpty {
-                Section("Done") {
+                ListSection("Done") {
                     ForEach(done) { note in
                         NoteRow(note: note)
                     }
@@ -261,17 +261,17 @@ private struct NoteRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(note.text)
             Text("\(note.time.formatted(date: .abbreviated, time: .shortened)) · \(NoteScreen.name(note.screen))")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
             if let done = note.done {
                 Label {
                     Text(note.outcome.map { "\(done.formatted(date: .abbreviated, time: .omitted)): \($0)" }
                         ?? "Done \(done.formatted(date: .abbreviated, time: .omitted))")
                 } icon: {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.good)
                 }
-                .font(.caption)
+                .font(.footnote)
             }
         }
         .padding(.vertical, 2)

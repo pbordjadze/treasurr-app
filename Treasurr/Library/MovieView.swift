@@ -19,21 +19,19 @@ struct ArrMovieView: View {
     }
 
     var body: some View {
-        List {
+        TitleScreen(
+            title: model.movie?.title ?? title ?? "Movie",
+            facts: model.movie.map(facts)?.joined(separator: " · ") ?? "",
+            poster: model.movie?.poster
+        ) {
             if let movie = model.movie {
                 MovieSections(movie: movie, model: model, deletingFile: $deletingFile)
             } else if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
+                LookNotice(error.localizedDescription)
             } else {
-                Section {
-                    LoadingRow()
-                }
+                LoadingPage()
             }
         }
-        .navigationTitle(model.movie?.title ?? title ?? "Movie")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let movie = model.movie {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -94,6 +92,10 @@ struct ArrMovieView: View {
     }
 }
 
+private func facts(_ movie: ArrMovie) -> [String] {
+    movie.facts + [movie.certification, movie.studio].compactMap { $0 }.filter { !$0.isEmpty }
+}
+
 private struct MovieSections: View {
     let movie: ArrMovie
     let model: ArrMovieModel
@@ -102,68 +104,68 @@ private struct MovieSections: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Section {
-            LibraryHeader(
-                poster: movie.poster, symbol: "film", title: movie.title,
-                facts: movie.facts + [movie.certification, movie.studio].compactMap { $0 }.filter { !$0.isEmpty },
-                state: movie.fileState, ratings: movie.ratings)
-        }
-        Section {
-            Toggle(isOn: Binding(
-                get: { movie.isMonitored },
-                set: { on in Task { await model.setMonitored(on, app) } }
-            )) {
-                Label("Monitored", systemImage: "eye")
+        TitleStateCard(state: movie.fileState, ratings: movie.ratings)
+        VStack(spacing: 10) {
+            if movie.hasFile == true {
+                Button("Look for a better copy") { Task { await model.search(app) } }
+                    .buttonStyle(.quiet)
+                    .disabled(model.working)
+            } else {
+                Button("Search now") { Task { await model.search(app) } }
+                    .buttonStyle(.main)
+                    .disabled(model.working)
             }
-            .disabled(model.working)
-            Button {
-                Task { await model.search(app) }
-            } label: {
-                Label("Search for it now", systemImage: "magnifyingglass")
-            }
-            .disabled(model.working)
-            NavigationLink {
+            NavigationLink("Pick a release") {
                 ReleasesView(.movie(movie.id), title: movie.title)
-            } label: {
-                Label("Pick a release", systemImage: "list.bullet.rectangle")
             }
-        } footer: {
-            Text("Radarr downloads monitored movies when a release turns up. Searching asks the indexers right away.")
+            .buttonStyle(.quiet)
         }
+        MonitorCard("Keep looking for it", isOn: movie.isMonitored) { on in
+            Task { await model.setMonitored(on, app) }
+        }
+        .disabled(model.working)
         if let overview = movie.overview, !overview.isEmpty {
-            Section("About") {
-                Text(overview)
-            }
+            LookSection("About") { Text(overview) }
         }
         if !model.files.isEmpty || !model.extras.isEmpty {
-            Section("Files") {
-                ForEach(model.files) { file in
-                    NavigationLink {
-                        FileView(file: file)
-                    } label: {
-                        FileRow(file: file)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if app.canDelete {
-                            // Not role: .destructive, which slides the row away before the question.
-                            Button { deletingFile = file } label: { Label("Delete", systemImage: "trash") }
-                                .tint(.red)
-                        }
-                    }
+            LookSection("Files") {
+                if !model.files.isEmpty {
+                    RowsCard(model.files) { fileRow($0) }
                 }
                 ForEach(model.extras) { extra in
                     Label(extra.name, systemImage: extra.type == "subtitle" ? "captions.bubble" : "doc")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
         }
-        Section("Details") {
+        LinkCard("History", symbol: "clock.arrow.circlepath") {
+            TitleHistoryView(.radarr, id: movie.id)
+        }
+        details
+    }
+
+    private func fileRow(_ file: ArrFile) -> some View {
+        HStack(spacing: 8) {
             NavigationLink {
-                TitleHistoryView(.radarr, id: movie.id)
+                FileView(file: file)
             } label: {
-                Label("History", systemImage: "clock.arrow.circlepath")
+                FileRow(file: file).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.press)
+            if app.canDelete {
+                Menu {
+                    Button(role: .destructive) { deletingFile = file } label: { Label("Delete…", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("More for this file")
+            }
+        }
+    }
+
+    private var details: some View {
+        DetailsCard {
             DetailRow("Quality profile", model.options?.profileName(movie.qualityProfileId))
             DetailRow("Downloads", movie.minimumAvailability.flatMap(ArrAvailability.init)?.label)
             DetailRow("In cinemas", day(movie.inCinemas))

@@ -80,21 +80,21 @@ struct LineupChannelPicker: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if let error = model.searchError {
                 ErrorRow(error: error)
             } else if model.results.isEmpty, model.searching {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Searching…")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             } else if model.results.isEmpty, !model.resultsFor.isEmpty {
                 Text("Nothing called “\(model.resultsFor)” in the provider's list. Try fewer words.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             } else if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text("Search the provider's channels by name, like “ESPN” or “UK: BBC”.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             ForEach(model.results) { entry in
                 row(entry)
@@ -159,15 +159,15 @@ struct LineupChannelPicker: View {
                     .font(.subheadline.weight(.semibold))
                 if let group = entry.group.nonEmpty {
                     Text(group)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
             }
             Spacer(minLength: 0)
             if model.inLineup(entry.id) || entry.onJellyfin {
                 Text(model.onJellyfin(entry.id) || entry.onJellyfin ? "On Jellyfin" : "In lineup")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Look.good)
             }
             if preview {
                 previewButton(entry)
@@ -207,15 +207,15 @@ struct AddLineupChannelForm: View {
     private var already: Bool { model.inLineup(channel.streamId) }
 
     var body: some View {
-        List {
+        LookList {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(channel.name)
-                        .font(.title3.bold())
+                        .font(.look(.title3))
                     if let group = channel.group.nonEmpty {
                         Text(group)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                 }
                 .padding(.vertical, 4)
@@ -230,7 +230,7 @@ struct AddLineupChannelForm: View {
             if already {
                 Section {
                     Label("Already in your lineup", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.good)
                 }
             } else {
                 Section {
@@ -239,11 +239,11 @@ struct AddLineupChannelForm: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                 } header: {
-                    Text("Guide")
+                    ListHeading("Guide")
                 } footer: {
                     Text("Optional: the channel's id on epg.pw, for what's on. Add a feed for other countries, like gb:9265.")
                 }
-                Section("Section") {
+                ListSection("Section") {
                     Picker("Goes in", selection: $section) {
                         ForEach(model.sectionNames, id: \.self) { name in
                             Text(name).tag(name)

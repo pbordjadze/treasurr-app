@@ -8,6 +8,7 @@ struct PaulsTVApp: App {
     @State private var model = FamilyAppModel()
 
     init() {
+        Look.styleNavigationTitles()
         // Posters are cacheable for a day (Cache-Control: private, max-age=86400).
         URLCache.shared = URLCache(memoryCapacity: 20_000_000, diskCapacity: 150_000_000)
     }
@@ -16,6 +17,7 @@ struct PaulsTVApp: App {
         WindowGroup {
             FamilyRoot()
                 .environment(model)
+                .preferredColorScheme(Screenshots.look)
                 .onAppear {
                     PhoneNotifications.shared.onOpen = { [model] note in
                         model.open(note)

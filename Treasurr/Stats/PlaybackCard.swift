@@ -11,12 +11,12 @@ struct PlaybackCard: View {
     private var totals: PlaybackTotals { playback.totals }
 
     var body: some View {
-        Card("How it played", systemImage: "bolt.fill", stale: stale) {
+        Card("How it played", stale: stale) {
             if totals.totalHours <= 0 {
                 Label("Counting starts with the next thing anyone plays. The gateway began sampling on Oct 5, 2026.",
                       systemImage: "chart.bar.doc.horizontal")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             } else {
                 summary
                 chart
@@ -29,15 +29,15 @@ struct PlaybackCard: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Format.percent(1 - totals.transcodeShare))
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .font(.look(.largeTitle))
                     .contentTransition(.numericText())
                 Text("played without transcoding")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             if totals.transcodeHours > 0 {
                 Text("\(Format.hours(totals.transcodeHours)) transcoded, \(Format.hours(totals.videoTranscodeHours)) of it re-encoding video")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
         }
     }
@@ -54,9 +54,9 @@ struct PlaybackCard: View {
             }
         }
         .chartForegroundStyleScale([
-            "Direct play": Color.green,
-            "Direct stream": Color.teal,
-            "Transcode": Color.orange,
+            "Direct play": Look.accent,
+            "Direct stream": Look.soft,
+            "Transcode": Look.warn,
         ])
         .chartLegend(position: .bottom)
         .chartYAxis {
@@ -123,7 +123,7 @@ private struct ValueRow: View {
                 .lineLimit(1)
             Spacer()
             Text(value)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
                 .monospacedDigit()
         }
         .font(.subheadline)
@@ -142,7 +142,7 @@ struct PlayMethodBadge: View {
                 Text(reasons.isEmpty ? style.text : "\(style.text) · \(reasons.joined(separator: ", "))")
                     .lineLimit(1)
             }
-            .font(.caption2.weight(.semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(style.color)
         }
     }
@@ -150,11 +150,11 @@ struct PlayMethodBadge: View {
     static func style(for method: String?) -> (text: String, symbol: String, color: Color)? {
         switch method ?? "" {
         case "directPlay":
-            return (text: "Direct play", symbol: "bolt.fill", color: Color.green)
+            return (text: "Direct play", symbol: "bolt.fill", color: Look.good)
         case "directStream":
-            return (text: "Direct stream", symbol: "arrow.triangle.2.circlepath", color: Color.teal)
+            return (text: "Direct stream", symbol: "arrow.triangle.2.circlepath", color: Look.good)
         case "transcode":
-            return (text: "Transcoding", symbol: "flame.fill", color: Color.orange)
+            return (text: "Transcoding", symbol: "flame.fill", color: Look.warn)
         default:
             return nil
         }

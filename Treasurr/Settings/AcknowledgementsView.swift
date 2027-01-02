@@ -3,17 +3,17 @@ import SwiftUI
 /// Other people's work in the app, with the notices their licences ask for.
 struct AcknowledgementsView: View {
     var body: some View {
-        List {
+        LookList {
             Section {
                 Text("The Library's sorting, filters, history wording and release handling follow Ruddarr, a Radarr and Sonarr app by Till Krüss.")
                 Link("github.com/ruddarr/app", destination: URL(string: "https://github.com/ruddarr/app")!)
             } header: {
-                Text("Ruddarr")
+                ListHeading("Ruddarr")
             }
             Section {
                 Text(Self.ruddarr)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
                     .textSelection(.enabled)
             }
         }

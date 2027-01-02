@@ -1,65 +1,44 @@
 import SwiftUI
 import TreasurrKit
 
-/// Activity → Watched: who finished what, newest first, by day. A play shows up
+/// Stats → Recently watched: who finished what, newest first, by day. A play shows up
 /// a few minutes after it stops; what's playing right now is on Home.
 struct WatchedList: View {
-    let model: PlaysModel
+    @State private var model = PlaysModel()
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
 
-    init(model: PlaysModel) {
-        self.model = model
-    }
+    init() {}
 
     var body: some View {
-        List {
-            if app.needsRepair {
-                ListRepairBanner()
-            }
+        Page {
             if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
+                LookNotice(error.localizedDescription)
             }
             if model.days.isEmpty, model.error == nil {
-                Section {
-                    if model.unavailable {
-                        ContentUnavailableView(
-                            "Not on the gateway yet", systemImage: "arrow.down.app",
-                            description: Text("Recently watched needs the latest gateway on the server."))
-                    } else if model.loaded {
-                        ContentUnavailableView(
-                            "Nothing watched lately", systemImage: "play.slash",
-                            description: Text("Plays show up here a few minutes after they finish."))
-                    } else {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    }
+                if model.unavailable {
+                    LookEmpty("Not on the gateway yet", "Recently watched needs the latest gateway on the server.")
+                } else if model.loaded {
+                    LookEmpty("Nothing watched lately", "Plays show up here a few minutes after they finish.")
+                } else {
+                    LoadingPage()
                 }
             }
             ForEach(model.days) { day in
-                Section {
-                    ForEach(day.plays) { play in
+                LookSection(Self.dayTitle(day.day)) {
+                    RowsCard(day.plays) { play in
                         TitleLink(TitleDestination(media: play.media, title: play.title)) {
                             PlayRow(play: play)
                         }
+                        .buttonStyle(.press)
                     }
-                } header: {
-                    HStack {
-                        Text(Self.dayTitle(day.day))
-                        Spacer()
-                        if model.stale, day == model.days.first {
-                            StaleBadge()
-                        }
-                    }
+                } trailing: {
+                    if model.stale, day == model.days.first { StaleBadge() }
                 }
             }
         }
+        .navigationTitle("Recently watched")
         .refreshable { await model.refresh(app) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -100,21 +79,19 @@ struct PlayRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterImage(path: play.poster, symbol: symbol)
-                .frame(width: 44, height: 66)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            LookPoster(play.poster, symbol: symbol, width: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text(play.title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 if let subtitle = play.subtitle.nonEmpty {
                     Text(subtitle)
-                        .font(.caption)
+                        .font(.footnote)
                         .lineLimit(1)
                 }
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(1)
             }
         }

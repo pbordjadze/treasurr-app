@@ -17,64 +17,54 @@ struct FamilySettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let account = app.account {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 30) {
+                    if let account = app.account {
                         HStack(spacing: 14) {
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(Theme.sky)
+                            Text(account.person.firstName.prefix(1).uppercased())
+                                .font(.look(.title))
+                                .foregroundStyle(Look.cream)
+                                .frame(width: 60, height: 60)
+                                .background(Look.plum, in: Circle())
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(account.person.name)
-                                    .font(.title3.weight(.semibold))
+                                Text(account.person.name).font(.look(.title3))
                                 Text("Signed in on \(account.device.name)")
                                     .font(.callout)
-                                    .foregroundStyle(.white.opacity(0.65))
+                                    .foregroundStyle(Look.quiet)
                             }
                         }
-                        .padding(.vertical, 4)
+                        .accessibilityElement(children: .combine)
                     }
-                    .listRowBackground(Theme.card)
-                }
-                Section {
-                    HowItWorksStep(number: 1, text: "Find a movie or show in the Library. If it says Watch, it's here. If not, tap Request.")
-                    HowItWorksStep(number: 2, text: "It downloads by itself. Its page shows how far along it is.")
-                    HowItWorksStep(number: 3, text: "When it says Ready to watch, open Jellyfin on your TV. It's there.")
-                    HowItWorksStep(number: 4, text: "New seasons of shows you've watched come by themselves when they come out. No need to ask.")
-                } header: {
-                    Text("How it works")
-                        .font(.title3.bold())
-                        .foregroundStyle(.white)
-                        .textCase(nil)
-                }
-                .listRowBackground(Theme.card)
-                Section {
-                    Button(role: .destructive) {
-                        confirmSignOut = true
-                    } label: {
-                        HStack {
-                            Text("Sign out")
-                                .font(.title3)
-                            Spacer()
-                            if signingOut { ProgressView() }
+                    LookSection("How it works") {
+                        VStack(alignment: .leading, spacing: 16) {
+                            HowItWorksStep(number: 1, text: "Find a movie or show. If it says Watch, it's here. If not, tap Request.")
+                            HowItWorksStep(number: 2, text: "It downloads by itself. Its page shows how far along it is.")
+                            HowItWorksStep(number: 3, text: "When it says Ready to watch, play it here, or open Jellyfin on your TV.")
+                            HowItWorksStep(number: 4, text: "New seasons of shows you've watched come by themselves.")
                         }
+                        .lookCard()
                     }
-                    .disabled(signingOut)
-                } footer: {
-                    Text("You can sign in again with an invite from Paul, or your TV account.")
-                        .font(.callout)
+                    VStack(spacing: 12) {
+                        Button {
+                            confirmSignOut = true
+                        } label: {
+                            if signingOut { ProgressView() } else { Text("Sign out").foregroundStyle(Look.bad) }
+                        }
+                        .buttonStyle(.quiet)
+                        .disabled(signingOut)
+                        Text("Version \(Bundle.main.appVersion)")
+                            .font(.footnote)
+                            .foregroundStyle(Look.quiet)
+                    }
                 }
-                .listRowBackground(Theme.card)
-                Section {
-                    LabeledContent("Version", value: Bundle.main.appVersion)
-                }
-                .listRowBackground(Theme.card)
+                .padding(20)
+                .readableWidth(560)
             }
-            .scrollContentBackground(.hidden)
-            .background(NavyBackground())
+            .background(Paper())
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .familyCloseButton(dismiss)
+            .closeButton(dismiss)
             .confirmationDialog("Sign out of Paul's TV?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) {
                     Task {
@@ -88,8 +78,6 @@ struct FamilySettingsView: View {
                 Text("Your requests keep going. You'll need an invite or your TV account to get back in.")
             }
         }
-        .preferredColorScheme(.dark)
-        .fontDesign(.rounded)
     }
 }
 
@@ -97,8 +85,8 @@ private struct HowItWorksStep: View {
     let number: Int
     let text: String
 
-    /// The circle grows with the text, so the number never spills out.
-    @ScaledMetric(relativeTo: .headline) private var badge: CGFloat = 30
+    /// Grows with the text, so the sentences line up.
+    @ScaledMetric(relativeTo: .headline) private var badge: CGFloat = 20
 
     init(number: Int, text: String) {
         self.number = number
@@ -106,17 +94,14 @@ private struct HowItWorksStep: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text("\(number)")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: badge, height: badge)
-                .background(Theme.blue, in: Circle())
+                .font(.look(.title3))
+                .foregroundStyle(Look.accent)
+                .frame(width: badge)
             Text(text)
-                .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }

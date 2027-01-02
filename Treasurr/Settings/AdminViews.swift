@@ -8,7 +8,7 @@ struct DevicesView: View {
     @State private var model = DevicesModel()
 
     var body: some View {
-        List {
+        LookList {
             if let error = model.error {
                 Section {
                     ErrorRow(error: error)
@@ -33,7 +33,7 @@ struct DevicesView: View {
                                 } label: {
                                     Label("Revoke", systemImage: "xmark.circle")
                                 }
-                                .tint(.red)
+                                .tint(Look.bad)
                             }
                         }
                 }
@@ -59,21 +59,21 @@ private struct DeviceRow: View {
                     .font(.body.weight(.semibold))
                 if device.isCurrent {
                     Text("This phone")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color.accentColor.opacity(0.15), in: Capsule())
-                        .foregroundStyle(Color.accentColor)
+                        .background(Look.accent.opacity(0.15), in: Capsule())
+                        .foregroundStyle(Look.accent)
                 }
             }
             Text(device.scopes.joined(separator: ", "))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
             Text(seenLine)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
         }
         .padding(.vertical, 2)
     }
@@ -93,7 +93,7 @@ struct AuditView: View {
     @State private var model = AuditModel()
 
     var body: some View {
-        List {
+        LookList {
             if let error = model.error {
                 Section {
                     ErrorRow(error: error)
@@ -103,7 +103,7 @@ struct AuditView: View {
                 if model.entries.isEmpty, model.error == nil {
                     if model.loaded {
                         Text("Nothing has been changed through Treasurr yet.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     } else {
                         HStack {
                             Spacer()
@@ -131,12 +131,12 @@ private struct AuditRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: entry.succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(entry.succeeded ? Color.green : Color.orange)
+                .foregroundStyle(entry.succeeded ? Look.good : Look.warn)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.summary)
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
             }
         }
     }

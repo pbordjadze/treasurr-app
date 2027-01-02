@@ -69,7 +69,7 @@ struct ReplayRemoteView: View {
 
     private func remote(_ recording: ReplayRecording) -> some View {
         let enabled = canControl && recording.isWatched
-        return List {
+        return LookList {
             if let error = model.error {
                 Section {
                     ErrorRow(error: error)
@@ -81,7 +81,7 @@ struct ReplayRemoteView: View {
             Section {
                 watching(recording)
             } header: {
-                Text("Watching")
+                ListHeading("Watching")
             } footer: {
                 if recording.viewers.count > 1, let tv = recording.tvChannel.nonEmpty {
                     Text("Everyone on \(tv) sees the same picture, so a skip moves it for all of them.")
@@ -93,7 +93,7 @@ struct ReplayRemoteView: View {
                 skips(recording, enabled: enabled)
                 ends(recording, enabled: enabled)
             } header: {
-                Text("Position")
+                ListHeading("Position")
             } footer: {
                 Text(positionFooter(recording))
             }
@@ -104,7 +104,7 @@ struct ReplayRemoteView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(recording.title)
-                    .font(.title3.bold())
+                    .font(.look(.title3))
                 Spacer(minLength: 0)
                 if recording.live {
                     ReplayLiveBadge()
@@ -116,19 +116,19 @@ struct ReplayRemoteView: View {
             }
             Text(recording.timesText)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
             if let tv = recording.tvChannel.nonEmpty {
                 Label("On the TV: \(tv)", systemImage: "tv")
                     .font(.subheadline.weight(.semibold))
             } else {
                 Label("Not on a Replay channel: they're all in use", systemImage: "tv.slash")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             if let problem = recording.problemText {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Look.warn)
             }
         }
         .padding(.vertical, 4)
@@ -138,7 +138,7 @@ struct ReplayRemoteView: View {
     private func watching(_ recording: ReplayRecording) -> some View {
         if recording.viewers.isEmpty {
             Label(recording.watchingText, systemImage: "tv")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
         } else {
             ForEach(Array(recording.viewers.enumerated()), id: \.offset) { item in
                 Label(item.element.label, systemImage: "tv.fill")
@@ -159,7 +159,7 @@ struct ReplayRemoteView: View {
                 ProgressView()
                     .hidden()
                 Text(shown.map(Format.clock) ?? "–:––")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .font(.look(.largeTitle))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -173,7 +173,7 @@ struct ReplayRemoteView: View {
             }
             Text("of \(Format.clock(recording.recorded)) recorded")
                 .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.quiet)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
@@ -239,7 +239,9 @@ struct ReplayRemoteView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 52)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.press)
+                .background(Look.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .opacity(enabled && recording.allows(skip.seek) ? 1 : 0.45)
                 .disabled(!enabled || !recording.allows(skip.seek))
                 .accessibilityLabel(skip.label)
             }
@@ -255,7 +257,7 @@ struct ReplayRemoteView: View {
                 Label("From the start", systemImage: "backward.end.fill")
                     .frame(maxWidth: .infinity, minHeight: 36)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.quietSmall)
             .disabled(!enabled || !recording.allows(.to(0)))
             if !recording.finished {
                 Button {
@@ -264,7 +266,7 @@ struct ReplayRemoteView: View {
                     Label("Jump to live", systemImage: "forward.end.fill")
                         .frame(maxWidth: .infinity, minHeight: 36)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.mainSmall)
                 .disabled(!enabled || !recording.allows(.live))
             }
         }

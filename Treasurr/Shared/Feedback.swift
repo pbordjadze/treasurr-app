@@ -1,7 +1,7 @@
 import SwiftUI
 import TreasurrKit
 
-/// "Ready to watch", "Downloading 45%", "Waiting for approval": a coloured
+/// "Ready to watch", "Downloading 45%", "Waiting for approval": a colored
 /// label, with a progress bar while downloading.
 struct StateBadge: View {
     let state: MediaState
@@ -11,7 +11,7 @@ struct StateBadge: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(state.label, systemImage: Self.symbol(state.tone))
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Self.color(state.tone))
                 .lineLimit(lineLimit)
             if let progress = state.progress {
@@ -23,11 +23,11 @@ struct StateBadge: View {
 
     static func color(_ tone: MediaState.Tone) -> Color {
         switch tone {
-        case .ready: .green
-        case .working: .blue
-        case .waiting: .orange
-        case .problem: .red
-        case .quiet: .secondary
+        case .ready: Look.good
+        case .working: Look.accent
+        case .waiting: Look.warn
+        case .problem: Look.bad
+        case .quiet: Look.quiet
         }
     }
 
@@ -49,17 +49,15 @@ struct ErrorRow: View {
     var body: some View {
         Label(error.localizedDescription, systemImage: "wifi.exclamationmark")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Look.quiet)
     }
 }
 
-/// The repair banner, sized for a list.
+/// The repair banner above a list: as a heading, so it has no row behind it.
 struct ListRepairBanner: View {
     var body: some View {
-        Section {
-            RepairBanner()
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+        Section {} header: {
+            RepairBanner().textCase(nil).foregroundStyle(Color.primary)
         }
     }
 }

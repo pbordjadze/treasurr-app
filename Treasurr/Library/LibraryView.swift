@@ -23,25 +23,17 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             Group {
                 switch section {
-                case .movies: LibraryGrid(model: movies)
-                case .shows: LibraryGrid(model: shows)
-                case .calendar: LibraryCalendar(model: calendar)
+                case .movies: LibraryGrid(model: movies, section: $section)
+                case .shows: LibraryGrid(model: shows, section: $section)
+                case .calendar: LibraryCalendar(model: calendar, section: $section)
                 }
             }
-            .navigationTitle(section.label)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Library")
             .navigationDestination(for: LibraryRoute.self) { route in
                 LibraryPage(route: route)
             }
             .noteButton(screen: "library")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Library", selection: $section) {
-                        ForEach(LibrarySection.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                }
                 if section != .calendar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -93,6 +85,18 @@ struct LibraryView: View {
     }
 }
 
+/// Movies, shows or the calendar: the same switch at the top of each.
+struct LibrarySwitch: View {
+    @Binding var section: LibrarySection
+
+    var body: some View {
+        Picker("Library", selection: $section) {
+            ForEach(LibrarySection.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
 struct LibraryPage: View {
     let route: LibraryRoute
 
@@ -106,14 +110,16 @@ struct LibraryPage: View {
 
 struct LibraryGrid<Title: LibraryTitle>: View {
     let model: LibraryModel<Title>
+    @Binding var section: LibrarySection
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
 
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)]
 
-    init(model: LibraryModel<Title>) {
+    init(model: LibraryModel<Title>, section: Binding<LibrarySection>) {
         self.model = model
+        _section = section
     }
 
     private var noun: String { Title.app == .radarr ? "movies" : "shows" }
@@ -121,40 +127,41 @@ struct LibraryGrid<Title: LibraryTitle>: View {
     var body: some View {
         @Bindable var model = model
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 18) {
                 if app.needsRepair {
                     RepairBanner()
                 }
+                LibrarySwitch(section: $section)
                 if let error = model.error {
-                    ErrorRow(error: error)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    LookNotice(error.localizedDescription)
                 }
                 if !model.visible.isEmpty {
-                    LazyVGrid(columns: columns, spacing: 16) {
+                    LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(model.visible) { title in
                             NavigationLink(value: LibraryRoute(Title.app, id: title.id, title: title.title)) {
                                 LibraryPoster(title: title)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .contextMenu {
                                 TitleLinks(links: title.links)
                             }
                         }
                     }
                     Text(model.summary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 } else if !model.loaded, model.error == nil {
-                    ProgressView()
-                        .padding(.top, 100)
+                    LoadingPage()
                 } else if model.loaded {
                     empty
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+            .readableWidth(1100)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Paper())
         .searchable(text: $model.search, prompt: "Find in your \(noun)")
         .autocorrectionDisabled()
         .toolbar {
@@ -178,20 +185,15 @@ struct LibraryGrid<Title: LibraryTitle>: View {
     @ViewBuilder
     private var empty: some View {
         if !model.search.isEmpty {
-            ContentUnavailableView.search(text: model.search)
-                .padding(.top, 40)
+            LookEmpty("Nothing found", "No \(noun) here are called “\(model.search)”.")
         } else if model.choices.isFiltered {
-            ContentUnavailableView {
-                Label("Nothing matches", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text("No \(noun) match these filters.")
-            } actions: {
+            VStack(spacing: 0) {
+                LookEmpty("Nothing matches", "No \(noun) match these filters.")
                 Button("Clear filters") { model.choices.clearFilters() }
+                    .buttonStyle(.quietSmall)
             }
-            .padding(.top, 40)
         } else {
-            ContentUnavailableView("No \(noun) yet", systemImage: "books.vertical", description: Text("Add one with the plus."))
-                .padding(.top, 40)
+            LookEmpty("No \(noun) yet", "Add one with the plus.")
         }
     }
 }
@@ -272,34 +274,25 @@ private struct LibraryPoster<Title: LibraryTitle>: View {
     let title: Title
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            PosterImage(path: title.poster, symbol: Title.app == .radarr ? "film" : "tv")
-                .aspectRatio(2 / 3, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
-                    if let state = title.gridState {
-                        Image(systemName: StateBadge.symbol(state.tone))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(StateBadge.color(state.tone))
-                            .padding(5)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .padding(5)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if !title.isMonitored {
-                        Image(systemName: "bookmark.slash")
-                            .font(.caption2.weight(.bold))
-                            .padding(5)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .padding(5)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            LookPoster(title.poster, symbol: Title.app == .radarr ? "film" : "tv")
+                .padding(.bottom, 3)
             Text(title.title)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
+            HStack(spacing: 4) {
+                if let state = title.gridState {
+                    Text(state.label)
+                        .foregroundStyle(StateBadge.color(state.tone))
+                }
+                if !title.isMonitored {
+                    Image(systemName: "bookmark.slash").foregroundStyle(Look.quiet)
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
         }
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             [title.title, title.gridState?.label, title.isMonitored ? nil : "Not monitored"].compactMap { $0 }.joined(separator: ", "))

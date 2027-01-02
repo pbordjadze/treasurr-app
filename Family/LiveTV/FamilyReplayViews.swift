@@ -13,8 +13,7 @@ struct FamilyReplaySection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            FamilySectionTitle(text: "Recording now", symbol: "record.circle")
+        LookSection("Recording now") {
             ForEach(model.recordings) { recording in
                 FamilyReplayCard(id: recording.id, model: model)
             }
@@ -48,15 +47,15 @@ struct FamilyReplayCard: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(recording.title)
-                    .font(.title3.bold())
+                    .font(.look(.title3))
                 if let subtitle = recording.subtitle.nonEmpty {
                     Text(subtitle)
                         .font(.callout)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(Look.quiet)
                 }
                 Label(recording.familyStatus, systemImage: recording.finished ? "checkmark.circle.fill" : "record.circle")
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(recording.finished ? Color.white.opacity(0.7) : Theme.gold)
+                    .foregroundStyle(recording.finished ? Look.quiet : Look.accent)
             }
             switch recording.familyMode {
             case .yours:
@@ -65,23 +64,19 @@ struct FamilyReplayCard: View {
                 pickIt(recording)
             case .someoneElse, .noChannel:
                 Text(recording.familyHint)
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .familyCard()
+        .lookCard()
     }
 
     /// Nobody's TV is on it: the channel to pick, big.
     private func pickIt(_ recording: ReplayRecording) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(recording.tvChannel ?? "", systemImage: "tv")
-                .font(.largeTitle.bold())
-                .foregroundStyle(Theme.sky)
+                .font(.look(.largeTitle))
+                .foregroundStyle(Look.accent)
             Text(recording.familyHint)
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -92,10 +87,10 @@ struct FamilyReplayCard: View {
     private func yours(_ recording: ReplayRecording) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(recording.familyHint)
-                .font(.title2.weight(.semibold))
+                .font(.look(.title2))
                 .monospacedDigit()
             if recording.isWatched {
-                ProgressLine(value: recording.progress, tint: Theme.bright)
+                ProgressLine(value: recording.progress)
             }
         }
         if recording.isWatched {
@@ -110,9 +105,9 @@ struct FamilyReplayCard: View {
                                 .accessibilityHidden(true)
                             Text(skip.label)
                         }
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 4)
                     }
-                    .buttonStyle(.bigQuiet)
+                    .buttonStyle(.quiet)
                     .disabled(!recording.allows(skip.seek))
                 }
             }
@@ -121,7 +116,7 @@ struct FamilyReplayCard: View {
             } label: {
                 Label("Start over", systemImage: "backward.end.fill")
             }
-            .buttonStyle(.bigQuiet)
+            .buttonStyle(.quiet)
             .disabled(!recording.allows(.to(0)))
             if !recording.live, !recording.finished {
                 Button {
@@ -129,11 +124,11 @@ struct FamilyReplayCard: View {
                 } label: {
                     Label("Catch up", systemImage: "forward.end.fill")
                 }
-                .buttonStyle(.big)
+                .buttonStyle(.main)
             }
             Text(footnote(recording))
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Look.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

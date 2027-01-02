@@ -19,6 +19,9 @@ struct PairingView: View {
             content
             ScrollView { content }
         }
+        .foregroundStyle(Look.cream)
+        .background { NightSky(moon: 88, rise: 0.12).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .sheet(isPresented: $showScanner, onDismiss: confirmScanned) {
             ScannerSheet(hint: "Point at the QR code from `treasurr-api pair`") { payload in
                 if let link = PairingLink(scanned: payload) {
@@ -40,13 +43,13 @@ struct PairingView: View {
 
     private var content: some View {
         VStack(spacing: 28) {
-            Spacer()
-            BrandMark(size: 96)
-            VStack(spacing: 6) {
+            Spacer(minLength: 120)
+            VStack(spacing: 12) {
                 Text("Treasurr")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .font(.look(.largeTitle))
+                Capsule().fill(Look.gold).frame(width: 64, height: 3)
+                    .accessibilityHidden(true)
                 Text("Your media server, in your pocket.")
-                    .foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .leading, spacing: 14) {
@@ -58,7 +61,6 @@ struct PairingView: View {
             if let notice = message ?? app.notice {
                 Label(notice, systemImage: "info.circle")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -67,15 +69,15 @@ struct PairingView: View {
                     Task { await startScanning() }
                 } label: {
                     Label("Scan pairing code", systemImage: "qrcode.viewfinder")
-                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
+                .buttonStyle(.cream)
                 Button("Enter the code instead") { showManual = true }
+                    .buttonStyle(.veil)
             }
         }
+        .frame(maxWidth: 480)
         .padding(28)
+        .frame(maxWidth: .infinity)
     }
 
     /// Hands a scanned or typed link to the confirmation sheet once this sheet is gone.
@@ -117,9 +119,9 @@ private struct Step: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(number)")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Look.night)
                 .frame(width: badge, height: badge)
-                .background(Circle().fill(Color.accentColor))
+                .background(Circle().fill(Look.cream))
             Text(text)
         }
     }
@@ -157,7 +159,7 @@ struct ManualPairingView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            LookForm {
                 Section {
                     TextField("example.com/treasurr", text: $server)
                         .keyboardType(.URL)
@@ -168,11 +170,11 @@ struct ManualPairingView: View {
                         .submitLabel(.next)
                         .onSubmit { field = .code }
                 } header: {
-                    Text("Server")
+                    ListHeading("Server")
                 } footer: {
                     if badServer {
                         Text("That isn't a server address Treasurr can use. It needs HTTPS, like the `server:` line printed by `treasurr-api pair`.")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Look.bad)
                     } else {
                         Text("The `server:` line printed by `treasurr-api pair`. HTTPS only.")
                     }
@@ -188,7 +190,7 @@ struct ManualPairingView: View {
                             if let link { onDone(link) }
                         }
                 } header: {
-                    Text("Code")
+                    ListHeading("Code")
                 } footer: {
                     Text("Single use, expires after 5 minutes.")
                 }
@@ -228,7 +230,7 @@ struct ConfirmPairingView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            LookForm {
                 Section {
                     LabeledContent("Server", value: link.host)
                     LabeledContent("Code") {
@@ -241,14 +243,14 @@ struct ConfirmPairingView: View {
                         Text("Only pair with your own server.")
                     }
                 }
-                Section("Name this phone") {
+                ListSection("Name this phone") {
                     TextField("iPhone", text: $deviceName)
                         .textInputAutocapitalization(.words)
                 }
                 if let error {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Look.bad)
                     }
                 }
             }

@@ -3,53 +3,57 @@ import TreasurrKit
 
 // Pieces the movie, show and episode pages share.
 
-struct LibraryHeader: View {
-    let poster: String?
-    let symbol: String
-    let title: String
-    let facts: [String]
+/// How much of it is here, and what the critics thought.
+struct TitleStateCard: View {
     let state: MediaState?
-    var ratings: ArrRatings?
+    let ratings: ArrRatings?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                PosterImage(path: poster, symbol: symbol)
-                    .frame(width: 100, height: 150)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title)
-                        .font(.title3.bold())
-                        .lineLimit(4)
-                    if !facts.isEmpty {
-                        Text(facts.joined(separator: " · "))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let state {
-                        StateBadge(state: state, lineLimit: nil)
-                    }
+        let labels = ratings?.labels ?? []
+        if state != nil || !labels.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                if let state {
+                    StateBadge(state: state, lineLimit: nil)
                 }
-            }
-            if let labels = ratings?.labels, !labels.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 16) {
-                        ForEach(labels, id: \.site) { rating in
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(rating.value)
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                                Text(rating.site)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                if !labels.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 24) {
+                            ForEach(labels, id: \.site) { rating in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(rating.value)
+                                        .font(.look(.title3))
+                                        .monospacedDigit()
+                                    Text(rating.site)
+                                        .font(.footnote)
+                                        .foregroundStyle(Look.quiet)
+                                }
+                                .accessibilityElement(children: .combine)
                             }
-                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
-                .scrollIndicators(.hidden)
             }
+            .lookCard()
         }
-        .padding(.vertical, 4)
+    }
+}
+
+/// Radarr's and Sonarr's monitor switch, in words.
+struct MonitorCard: View {
+    let title: String
+    let isOn: Bool
+    let onChange: (Bool) -> Void
+
+    init(_ title: String, isOn: Bool, onChange: @escaping (Bool) -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.onChange = onChange
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { isOn }, set: { onChange($0) }))
+            .tint(Look.plum)
+            .lookCard(14)
     }
 }
 
@@ -93,9 +97,10 @@ struct FileRow: View {
                 .font(.subheadline)
                 .lineLimit(2)
             Text(file.summary)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
         }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -103,7 +108,7 @@ struct FileView: View {
     let file: ArrFile
 
     var body: some View {
-        List {
+        LookList {
             if let name = file.name {
                 Section {
                     Text(name)
@@ -148,7 +153,7 @@ struct DeleteTitleSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            LookForm {
                 Section {
                     if size > 0 {
                         Toggle("Delete its files too", isOn: $files)

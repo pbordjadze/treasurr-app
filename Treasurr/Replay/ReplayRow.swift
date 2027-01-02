@@ -12,22 +12,19 @@ struct ReplaySection: View {
     }
 
     var body: some View {
-        Section {
-            ForEach(model.recordings) { recording in
+        LookSection("Recording now") {
+            RowsCard(model.recordings) { recording in
                 NavigationLink {
                     ReplayRemoteView(id: recording.id, model: model)
                 } label: {
                     ReplayRow(id: recording.id, model: model)
                 }
+                .buttonStyle(.press)
             }
             // Unpaired shows once, in the repair banner above.
             if let error = model.error, !error.isUnauthorized {
-                ErrorRow(error: error)
+                LookNotice(error.localizedDescription)
             }
-        } header: {
-            Text("Recording now")
-        } footer: {
-            Text("Pick a recording's Replay channel in Live TV on a TV to watch it from the start. Tap it here to skip.")
         }
     }
 }
@@ -63,27 +60,27 @@ struct ReplayRow: View {
                 }
             }
             Text(recording.timesText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(Look.quiet)
                 .lineLimit(2)
             if let position = recording.position {
                 ProgressLine(value: recording.progress)
                 Text("\(Format.clock(position)) / \(Format.clock(recording.recorded))")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             } else {
                 Text("\(Format.clock(recording.recorded)) recorded")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             Label(recording.watchingText, systemImage: recording.isWatched ? "tv.fill" : "tv")
-                .font(.caption)
-                .foregroundStyle(recording.isWatched ? Color.primary : Color.secondary)
+                .font(.footnote)
+                .foregroundStyle(recording.isWatched ? Color.primary : Look.quiet)
                 .lineLimit(2)
             if let problem = recording.problemText {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(.footnote)
+                    .foregroundStyle(Look.warn)
             }
         }
         .padding(.vertical, 2)
@@ -94,11 +91,11 @@ struct ReplayRow: View {
 struct ReplayLiveBadge: View {
     var body: some View {
         Text("LIVE")
-            .font(.caption2.weight(.heavy))
+            .font(.caption.weight(.heavy))
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(.red, in: Capsule())
+            .background(Look.bad, in: Capsule())
             .accessibilityLabel("Live")
     }
 }

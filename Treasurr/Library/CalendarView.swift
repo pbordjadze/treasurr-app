@@ -4,52 +4,49 @@ import TreasurrKit
 /// Library → Calendar: movie releases and episodes by day.
 struct LibraryCalendar: View {
     let model: ArrCalendarModel
+    @Binding var section: LibrarySection
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
 
-    init(model: ArrCalendarModel) {
+    init(model: ArrCalendarModel, section: Binding<LibrarySection>) {
         self.model = model
+        _section = section
     }
 
     var body: some View {
-        List {
-            if app.needsRepair {
-                ListRepairBanner()
-            }
+        Page {
+            LibrarySwitch(section: $section)
             if let error = model.error {
-                Section {
-                    ErrorRow(error: error)
-                }
+                LookNotice(error.localizedDescription)
             }
             if model.loaded {
-                Section {
-                    Button("Earlier") { Task { await model.earlier(app) } }
-                        .disabled(model.loading)
-                }
+                Button("Earlier") { Task { await model.earlier(app) } }
+                    .buttonStyle(.quietSmall)
+                    .disabled(model.loading)
+                    .frame(maxWidth: .infinity)
             }
             ForEach(model.days) { day in
-                Section {
-                    ForEach(day.entries) { entry in
+                LookSection(heading(day.day)) {
+                    RowsCard(day.entries) { entry in
                         NavigationLink(value: route(entry)) {
                             CalendarRow(entry: entry)
                         }
+                        .buttonStyle(.press)
                     }
-                } header: {
-                    Text(heading(day.day))
-                        .foregroundStyle(Calendar.current.isDateInToday(day.day) ? Color.accentColor : Color.secondary)
                 }
             }
-            Section {
-                if model.loading {
-                    LoadingRow()
-                } else if model.loaded {
+            if model.loading {
+                LoadingPage()
+            } else if model.loaded {
+                VStack(spacing: 8) {
                     Button("Later") { Task { await model.later(app) } }
-                }
-            } footer: {
-                if model.loaded {
+                        .buttonStyle(.quietSmall)
                     Text("Up to \(model.end.formatted(date: .abbreviated, time: .omitted)).")
+                        .font(.footnote)
+                        .foregroundStyle(Look.quiet)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
         .toolbar {
@@ -108,41 +105,39 @@ private struct CalendarRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterImage(path: entry.poster, symbol: isMovie ? "film" : "tv")
-                .frame(width: 36, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            LookPoster(entry.poster, symbol: isMovie ? "film" : "tv", width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.look(.headline))
                     .lineLimit(1)
                 Text(entry.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(1)
                 if let badge = entry.badge {
                     Text(badge)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.purple)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Look.accent)
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
                 if entry.hasTime {
                     Text(entry.date.formatted(date: .omitted, time: .shortened))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Look.quiet)
                 }
                 if entry.hasFile {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.good)
                         .accessibilityLabel("Downloaded")
                 } else if !entry.isMonitored {
                     Image(systemName: "bookmark.slash")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                         .accessibilityLabel("Not monitored")
                 }
             }
-            .font(.caption)
+            .font(.footnote)
         }
     }
 

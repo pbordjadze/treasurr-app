@@ -33,6 +33,7 @@ struct ChannelPreviewSheet: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Paper())
                 .navigationTitle(target.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -68,7 +69,7 @@ struct ChannelPreviewSheet: View {
                 ProgressView()
                     .controlSize(.large)
                 Text("Tuning in…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
         case .playing(let start):
             VStack(spacing: 14) {
@@ -86,7 +87,7 @@ struct ChannelPreviewSheet: View {
                 .font(.subheadline)
                 Text("The provider allows one stream at a time, so Live TV on Jellyfin waits while this plays.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
                     .multilineTextAlignment(.center)
                 Spacer()
             }
@@ -100,7 +101,7 @@ struct ChannelPreviewSheet: View {
                 Button("Preview anyway") {
                     Task { await start(force: true) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.mainSmall)
             }
         case .failed(let message):
             ContentUnavailableView {
@@ -111,6 +112,7 @@ struct ChannelPreviewSheet: View {
                 Button("Try again") {
                     Task { await start(force: false) }
                 }
+                .buttonStyle(.quietSmall)
             }
         case .ended:
             ContentUnavailableView {
@@ -121,6 +123,7 @@ struct ChannelPreviewSheet: View {
                 Button("Watch again") {
                     Task { await start(force: false) }
                 }
+                .buttonStyle(.mainSmall)
             }
         }
     }

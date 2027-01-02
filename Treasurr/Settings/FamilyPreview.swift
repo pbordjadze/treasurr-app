@@ -37,12 +37,12 @@ struct FamilyPreview: View {
                     Spacer()
                     Text("Previewing Paul's TV")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .opacity(0.8)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Look.cream)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
-                .background(Theme.deep)
+                .background(Look.night)
             }
         }
     }
@@ -63,15 +63,15 @@ private struct PreviewSetup: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            LookList {
                 Section {
                     Text("See Treasurr the way family see Paul's TV. Pick your own Jellyfin account: the preview signs in as that account, so anything you ask for in it is a real request in its name.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
                 if people.unavailable {
                     Section {
                         Text("The gateway doesn't have the family app yet. Deploy treasurr-api with D22 on the server.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                 }
                 if let error = people.error {
@@ -79,7 +79,7 @@ private struct PreviewSetup: View {
                         ErrorRow(error: error)
                     }
                 }
-                Section("Which account is yours?") {
+                ListSection("Which account is yours?") {
                     if people.people.isEmpty, !people.loaded {
                         HStack {
                             Spacer()

@@ -11,27 +11,26 @@ struct ChannelRequestsSection: View {
 
     var body: some View {
         if !model.unavailable, model.loaded || !model.requests.isEmpty {
-            Section {
+            LookSection("TV channels") {
                 if let error = model.error, showError {
-                    ErrorRow(error: error)
+                    LookNotice(error.localizedDescription)
                 }
-                ForEach(model.open) { request in
-                    NavigationLink {
-                        ChannelRequestView(request: request, model: model)
-                    } label: {
-                        ChannelRequestRow(request: request)
+                if !model.open.isEmpty {
+                    RowsCard(model.open) { request in
+                        NavigationLink {
+                            ChannelRequestView(request: request, model: model)
+                        } label: {
+                            HStack {
+                                ChannelRequestRow(request: request)
+                                Spacer(minLength: 0)
+                                Chevron()
+                            }
+                        }
+                        .buttonStyle(.press)
                     }
                 }
-                NavigationLink {
+                LinkCard("All channel requests", symbol: "tv") {
                     ChannelRequestsList(model: model)
-                } label: {
-                    Label("All channel requests", systemImage: "tv")
-                }
-            } header: {
-                Text("Live TV")
-            } footer: {
-                if model.open.isEmpty {
-                    Text("No channel requests waiting.")
                 }
             }
         }
@@ -46,9 +45,9 @@ struct ChannelRequestsList: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        List {
+        LookList {
             if !model.open.isEmpty {
-                Section("Still to do") {
+                ListSection("Still to do") {
                     ForEach(model.open) { request in
                         NavigationLink {
                             ChannelRequestView(request: request, model: model)
@@ -59,7 +58,7 @@ struct ChannelRequestsList: View {
                 }
             }
             if !model.closed.isEmpty {
-                Section("Done") {
+                ListSection("Done") {
                     ForEach(model.closed) { request in
                         NavigationLink {
                             ChannelRequestView(request: request, model: model)
@@ -87,7 +86,7 @@ struct ChannelRequestsList: View {
                 Text("Family sign in on the request page with their Jellyfin account.")
             }
         }
-        .navigationTitle("Live TV requests")
+        .navigationTitle("TV channels")
         .refreshable { await model.refresh(app) }
     }
 }
@@ -102,22 +101,23 @@ enum ChannelRequestPage {
 
 struct ChannelRequestRow: View {
     let request: ChannelRequest
-    /// 46 lines up with poster rows (Requests); 32 with Live TV's rule rows.
-    var iconWidth: CGFloat = 46
+    var iconWidth: CGFloat = 32
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "tv")
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Look.accent)
                 .frame(width: iconWidth)
-            VStack(alignment: .leading, spacing: 3) {
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(request.channel)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.look(.headline))
+                    .multilineTextAlignment(.leading)
                     .lineLimit(2)
                 Text("\(request.userName) · \(request.created.formatted(.relative(presentation: .named)))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(1)
                 StateBadge(state: request.status.state)
             }
@@ -176,11 +176,11 @@ struct ChannelRequestView: View {
     }
 
     private func content(_ request: ChannelRequest) -> some View {
-        List {
+        LookList {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(request.channel)
-                        .font(.title3.bold())
+                        .font(.look(.title3))
                     StateBadge(state: request.status.state, lineLimit: nil)
                 }
                 .padding(.vertical, 4)
@@ -191,7 +191,7 @@ struct ChannelRequestView: View {
                 }
             }
             if let note = request.note.nonEmpty {
-                Section("Their note") {
+                ListSection("Their note") {
                     Text(note)
                 }
             }
@@ -199,7 +199,7 @@ struct ChannelRequestView: View {
             if request.status.isOpen && canAnswer {
                 answer(request)
             } else if let sent = request.reply.nonEmpty {
-                Section("Your reply") {
+                ListSection("Your reply") {
                     Text(sent)
                 }
             }
@@ -214,7 +214,7 @@ struct ChannelRequestView: View {
                 if lineup.inLineup(streamId) {
                     Label(lineup.onJellyfin(streamId) ? "On Jellyfin" : "In the lineup, on Jellyfin after Apply",
                           systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Look.good)
                 } else {
                     Button {
                         adding = AddableChannel(streamId: streamId, name: request.channel, group: request.group)
@@ -223,7 +223,7 @@ struct ChannelRequestView: View {
                     }
                 }
             } header: {
-                Text("Set it up")
+                ListHeading("Set it up")
             } footer: {
                 Text("Once Apply puts it on Jellyfin, the request is marked added by itself.")
             }
@@ -246,7 +246,7 @@ struct ChannelRequestView: View {
                     copied = false
                 }
             } header: {
-                Text("Set it up")
+                ListHeading("Set it up")
             } footer: {
                 Text("Add a line to selection.txt: the rule, then ` | ` and the channel's epg.pw id. Then on the server: `systemctl --user start threadfin-m3u.service`.")
             }
@@ -274,7 +274,7 @@ struct ChannelRequestView: View {
                         }
                     }
             } header: {
-                Text("Reply")
+                ListHeading("Reply")
             } footer: {
                 Text("\(request.userName) sees it on the request page. \(reply.count)/\(ChannelRequest.maxReply)")
             }
@@ -323,26 +323,26 @@ struct ChannelSearchView: View {
 
     var body: some View {
         @Bindable var model = model
-        List {
+        LookList {
             if let error = model.searchError {
                 ErrorRow(error: error)
             } else if model.results.isEmpty, model.searching {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Searching…")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             } else if model.results.isEmpty, !model.resultsFor.isEmpty {
                 Text("Nothing called “\(model.resultsFor)” in the provider's list. Try fewer words.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             } else if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text("Search the provider's channels by name, like “ESPN” or “UK: BBC”.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             if !model.results.isEmpty {
                 Text("Tap a channel to copy its selection.txt rule.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.quiet)
             }
             ForEach(model.results) { entry in
                 Button {
@@ -356,18 +356,18 @@ struct ChannelSearchView: View {
                                 .font(.subheadline.weight(.semibold))
                             if let group = entry.group.nonEmpty {
                                 Text(group)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(Look.quiet)
                             }
                         }
                         Spacer()
                         if copiedId == entry.id {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Look.good)
                         } else if entry.onJellyfin {
                             Text("On Jellyfin")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Look.good)
                         }
                     }
                     .contentShape(Rectangle())

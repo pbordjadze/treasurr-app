@@ -16,12 +16,12 @@ final class FamilyAppModel {
     var alreadySignedIn = false
 
     enum Tab: Hashable {
-        case library, liveTV
+        case home, liveTV, find
     }
 
     /// The tab that shows. A notification can open one.
-    var tab = Tab.library
-    /// A title a tapped notification is about; the Library opens its page.
+    var tab = Tab.home
+    /// A title a tapped notification is about; Home opens its page.
     var titleToOpen: FamilyTitleRef?
     /// Counts those taps: a sheet in the way closes.
     private(set) var titlesOpened = 0
@@ -41,10 +41,21 @@ final class FamilyAppModel {
 
     init(role: Role = .app) {
         self.role = role
-        let stored = Keychain.load(FamilyAccount.self, service: Self.service(role), account: Self.keychainAccount)
+        let pretend = Screenshots.server.map {
+            FamilyAccount(
+                baseURL: $0, token: "pretend", person: FamilyPerson(id: "1", name: "Ada"),
+                device: FamilyJoinResult.Device(id: "1", name: "iPhone"))
+        }
+        let stored = pretend ?? Keychain.load(FamilyAccount.self, service: Self.service(role), account: Self.keychainAccount)
         account = stored
         if role == .app {
             ImageLoader.shared.client = stored.map { APIClient(baseURL: $0.baseURL, token: $0.token) }
+        }
+        switch Screenshots.screen {
+        case "livetv": tab = .liveTV
+        case "find": tab = .find
+        case "title": titleToOpen = FamilyTitleRef("movie-1")
+        default: break
         }
     }
 
@@ -86,7 +97,7 @@ final class FamilyAppModel {
         switch note.kind {
         case "livetv": tab = .liveTV
         case "title":
-            tab = .library
+            tab = .home
             titleToOpen = note.ref.flatMap { FamilyTitleRef($0) }
             titlesOpened += 1
         default: break
@@ -122,7 +133,7 @@ final class FamilyAppModel {
     func forget(notice: String?) {
         Keychain.delete(service: Self.service(role), account: Self.keychainAccount)
         account = nil
-        tab = .library
+        tab = .home
         titleToOpen = nil
         self.notice = notice
         UserDefaults.standard.removeObject(forKey: FamilyHomeModel.seenKey)

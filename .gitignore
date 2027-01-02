@@ -14,3 +14,5 @@ xcuserdata/
 .DS_Store
 /ci-report/
 __pycache__/
+/build-sim/
+/screenshots/

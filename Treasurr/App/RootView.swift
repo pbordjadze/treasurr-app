@@ -54,7 +54,7 @@ struct RootView: View {
 }
 
 enum MainTab: Hashable {
-    case home, library, requests, liveTV, activity
+    case home, library, requests, downloads, liveTV
 }
 
 struct MainTabs: View {
@@ -77,22 +77,32 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house.fill", value: MainTab.home) {
-                HomeView()
+                HomeView(requests: requests, channels: channels, liveTV: liveTV, tab: $tab)
             }
             Tab("Library", systemImage: "books.vertical.fill", value: MainTab.library) {
                 LibraryView()
             }
-            Tab("Requests", systemImage: "film.stack", value: MainTab.requests) {
+            Tab("Requests", systemImage: "sparkles", value: MainTab.requests) {
                 RequestsView(model: requests, channels: channels)
             }
             .badge(requests.pendingCount + channels.pendingCount)
-            Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: MainTab.liveTV) {
+            Tab("Downloads", systemImage: "arrow.down.circle.fill", value: MainTab.downloads) {
+                DownloadsScreen()
+            }
+            Tab("Live TV", systemImage: "play.tv.fill", value: MainTab.liveTV) {
                 LineupView(model: liveTV, requests: channels, replay: replay)
             }
             // Channels that stopped working (the provider renamed them).
             .badge(liveTV.broken.count)
-            Tab("Activity", systemImage: "arrow.down.circle", value: MainTab.activity) {
-                ActivityView()
+        }
+        .onAppear {
+            switch Screenshots.screen {
+            case "movie": router.request = .open(LibraryRoute(.radarr, id: 1, title: "The Long Harbor"))
+            case "library": tab = .library
+            case "requests": tab = .requests
+            case "downloads": tab = .downloads
+            case "livetv": tab = .liveTV
+            default: break
             }
         }
         // From Siri, Shortcuts or Spotlight; waits here while the app is locked.
@@ -101,6 +111,7 @@ struct MainTabs: View {
         }
         // A request's "Add to Live TV" uses the same lineup.
         .environment(liveTV)
+        .tint(Look.accent)
         .task(id: scenePhase) {
             requests.restore()
             channels.restore()
@@ -121,22 +132,27 @@ struct LockView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 12) {
             Spacer()
-            BrandMark(size: 88)
-            Text("Treasurr is locked")
-                .font(.title2.bold())
+            Text("Treasurr")
+                .font(.look(.largeTitle))
+            Capsule().fill(Look.gold).frame(width: 64, height: 3)
+                .accessibilityHidden(true)
+            Text("Locked")
             Spacer()
             Button {
                 Task { await app.unlock() }
             } label: {
                 Label("Unlock", systemImage: "faceid")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.cream)
+            .frame(maxWidth: 420)
         }
+        .foregroundStyle(Look.cream)
         .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { NightSky(moon: 88, rise: 0.14).ignoresSafeArea() }
+        .statusBarHidden()  // by day its dark clock is lost on the night sky
         .task(id: scenePhase) {
             // Ask once by itself; after a cancel, wait for the button.
             guard scenePhase == .active, app.autoUnlockPending else { return }
@@ -148,36 +164,12 @@ struct LockView: View {
 
 struct PrivacyCover: View {
     var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial)
-            BrandMark(size: 72)
-        }
-        .ignoresSafeArea()
-    }
-}
-
-/// The app's mark until there's a real icon: a gem on Paul's dark blue.
-struct BrandMark: View {
-    var size: CGFloat = 64
-
-    var body: some View {
-        Image(systemName: "diamond.fill")
-            .font(.system(size: size * 0.48, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Brand.gradient, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-    }
-}
-
-enum Brand {
-    static var gradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color(red: 0.024, green: 0.063, blue: 0.180),
-                Color(red: 0.071, green: 0.196, blue: 0.502),
-                Color(red: 0.204, green: 0.439, blue: 0.902),
-            ],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
+        NightSky(moon: 88, rise: 0.14)
+            .overlay {
+                Text("Treasurr")
+                    .font(.look(.largeTitle))
+                    .foregroundStyle(Look.cream)
+            }
+            .ignoresSafeArea()
     }
 }

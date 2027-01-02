@@ -20,10 +20,7 @@ struct RequestsView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            List {
-                if app.needsRepair {
-                    ListRepairBanner()
-                }
+            Page {
                 if model.isSearching {
                     SearchResults(model: model)
                 } else {
@@ -63,87 +60,59 @@ private struct RequestSections: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        // Unpaired: the repair banner says it; one error row is enough.
+        // Unpaired: the repair banner says it; one error is enough.
         if let error = model.error, !app.needsRepair {
-            Section {
-                ErrorRow(error: error)
-            }
+            LookNotice(error.localizedDescription)
         }
         if !model.pending.isEmpty {
-            Section {
-                ForEach(model.pending) { request in
-                    RequestLink(request: request, model: model)
-                        .swipeActions(edge: .leading) {
-                            Button {
-                                Task { await model.decide(request, approve: true, app) }
-                            } label: {
-                                Label("Approve", systemImage: "checkmark")
-                            }
-                            .tint(.green)
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button {
-                                Task { await model.decide(request, approve: false, app) }
-                            } label: {
-                                Label("Decline", systemImage: "xmark")
-                            }
-                            .tint(.red)
-                        }
-                        .contextMenu {
-                            Button {
-                                Task { await model.decide(request, approve: true, app) }
-                            } label: {
-                                Label("Approve", systemImage: "checkmark")
-                            }
-                            Button(role: .destructive) {
-                                Task { await model.decide(request, approve: false, app) }
-                            } label: {
-                                Label("Decline", systemImage: "xmark")
-                            }
-                        }
-                }
-            } header: {
-                Text("Waiting for approval")
-            } footer: {
-                Text("Swipe right to approve, left to decline.")
+            LookSection("Waiting for you") {
+                ForEach(model.pending) { waiting($0) }
             }
         }
         ChannelRequestsSection(model: channels, showError: model.error == nil && !app.needsRepair)
         let suggestions = model.suggestionGroups
         if !suggestions.isEmpty {
             ForEach(suggestions) { group in
-                Section(group.seed.map { "Because you watched \($0)" } ?? "More for you") {
+                LookSection(group.seed.map { "Because you watched \($0)" } ?? "For you") {
                     PosterRow(items: group.results)
-                        .listRowInsets(EdgeInsets())
                 }
             }
         } else if !model.trending.isEmpty {
-            Section("Trending") {
+            LookSection("Trending") {
                 PosterRow(items: model.trending)
-                    .listRowInsets(EdgeInsets())
             }
         }
         // Hidden when every recent request is still waiting above.
         // And after a failed load with nothing to show: the error says it.
-        if !model.decided.isEmpty || (model.error == nil && (!model.loaded || model.pending.isEmpty)) {
-            Section("Recent requests") {
-                if model.decided.isEmpty {
-                    if model.loaded {
-                        Text("Nothing requested yet. Search above to find something.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        HStack {
-                            Spacer()
-                            ProgressView()
-                            Spacer()
-                        }
-                    }
-                }
-                ForEach(model.decided) { request in
+        if !model.decided.isEmpty {
+            LookSection("Recent requests") {
+                RowsCard(model.decided) { request in
                     RequestLink(request: request, model: model)
                 }
             }
+        } else if model.error == nil {
+            if !model.loaded {
+                LoadingPage()
+            } else if model.pending.isEmpty {
+                LookEmpty("No requests yet", "Search above to find something.")
+            }
         }
+    }
+
+    /// Answered right on the card, with the words on the buttons.
+    private func waiting(_ request: SeerrRequest) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RequestLink(request: request, model: model)
+            HStack(spacing: 10) {
+                Button("Decline") { Task { await model.decide(request, approve: false, app) } }
+                    .buttonStyle(.quietSmall)
+                Button("Approve") { Task { await model.decide(request, approve: true, app) } }
+                    .buttonStyle(.mainSmall)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .disabled(model.deciding.contains(request.id))
+        }
+        .lookCard()
     }
 }
 
@@ -163,6 +132,7 @@ private struct RequestLink: View {
                 } label: {
                     RequestRow(request: request, summary: summary, deciding: model.deciding.contains(request.id))
                 }
+                .buttonStyle(.press)
             } else {
                 RequestRow(request: request, summary: summary, deciding: model.deciding.contains(request.id))
             }
@@ -179,27 +149,25 @@ struct RequestRow: View {
     var deciding = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            PosterImage(path: TMDB.smallPoster(summary?.posterPath), symbol: request.kind == .tv ? "tv" : "film")
-                .frame(width: 46, height: 69)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 14) {
+            LookPoster(TMDB.smallPoster(summary?.posterPath), symbol: request.kind == .tv ? "tv" : "film", width: 52)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(summary?.title ?? "Loading the title")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.look(.headline))
                     .lineLimit(2)
                     .redacted(reason: summary == nil ? .placeholder : [])
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(2)
                 StateBadge(state: request.state)
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
             if deciding {
                 ProgressView()
             }
         }
-        .padding(.vertical, 2)
     }
 
     private var detail: String {
@@ -218,28 +186,24 @@ private struct SearchResults: View {
     let model: RequestsModel
 
     var body: some View {
-        Section {
-            if let error = model.searchError {
-                ErrorRow(error: error)
-            } else if model.results.isEmpty {
-                if model.searching || model.resultsFor.isEmpty {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Searching…")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text("Nothing found for “\(model.resultsFor)”.")
-                        .foregroundStyle(.secondary)
-                }
+        if let error = model.searchError {
+            LookNotice(error.localizedDescription)
+        } else if model.results.isEmpty {
+            if model.searching || model.resultsFor.isEmpty {
+                LoadingPage()
+            } else {
+                LookEmpty("Nothing found", "No movie or show is called “\(model.resultsFor)”.")
             }
-            ForEach(model.results) { item in
+        }
+        if !model.results.isEmpty {
+            RowsCard(model.results.filter { $0.kind != nil }) { item in
                 if let kind = item.kind {
                     NavigationLink {
                         MediaDetailView(kind: kind, tmdbId: item.tmdbId, preview: item.summary)
                     } label: {
                         ResultRow(item: item)
                     }
+                    .buttonStyle(.press)
                 }
             }
         }
@@ -250,23 +214,22 @@ struct ResultRow: View {
     let item: SeerrResult
 
     var body: some View {
-        HStack(spacing: 12) {
-            PosterImage(path: TMDB.smallPoster(item.posterPath), symbol: item.kind == .tv ? "tv" : "film")
-                .frame(width: 46, height: 69)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 14) {
+            LookPoster(TMDB.smallPoster(item.posterPath), symbol: item.kind == .tv ? "tv" : "film", width: 52)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayTitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.look(.headline))
                     .lineLimit(2)
                 Text(item.byline)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                 if let state = item.mediaInfo?.state {
                     StateBadge(state: state)
                 }
             }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -275,21 +238,17 @@ struct PosterRow: View {
     let items: [SeerrResult]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 12) {
-                ForEach(items) { item in
-                    if let kind = item.kind {
-                        NavigationLink {
-                            MediaDetailView(kind: kind, tmdbId: item.tmdbId, preview: item.summary)
-                        } label: {
-                            PosterTile(item: item)
-                        }
-                        .buttonStyle(.plain)
+        Shelf {
+            ForEach(items) { item in
+                if let kind = item.kind {
+                    NavigationLink {
+                        MediaDetailView(kind: kind, tmdbId: item.tmdbId, preview: item.summary)
+                    } label: {
+                        PosterTile(item: item)
                     }
+                    .buttonStyle(.press)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
     }
 }
@@ -297,30 +256,33 @@ struct PosterRow: View {
 struct PosterTile: View {
     let item: SeerrResult
 
+    @ScaledMetric(relativeTo: .footnote) private var scaled: CGFloat = 108
+    private var width: CGFloat { min(scaled, 160) }
+
+    init(item: SeerrResult) {
+        self.item = item
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            PosterImage(path: TMDB.poster(item.posterPath), symbol: item.kind == .tv ? "tv" : "film")
-                .frame(width: 104, height: 156)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if let state = item.mediaInfo?.state {
-                        Image(systemName: StateBadge.symbol(state.tone))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(5)
-                            .background(StateBadge.color(state.tone), in: Circle())
-                            .padding(6)
-                            .accessibilityLabel(state.label)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 3) {
+            LookPoster(TMDB.poster(item.posterPath), symbol: item.kind == .tv ? "tv" : "film", width: width)
+                .padding(.bottom, 3)
             Text(item.displayTitle)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
-            Text(item.byline)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            if let state = item.mediaInfo?.state {
+                Text(state.label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(StateBadge.color(state.tone))
+                    .lineLimit(1)
+            } else {
+                Text(item.byline)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                    .lineLimit(1)
+            }
         }
-        .frame(width: 104)
+        .frame(width: width, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

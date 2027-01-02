@@ -22,44 +22,33 @@ struct DownloadDetailView: View {
     private var gone: Bool { model.loaded && !model.items.contains { $0.id == first.id } }
 
     var body: some View {
-        List {
-            Section {
+        Page(spacing: 24) {
+            VStack(alignment: .leading, spacing: 12) {
                 DownloadRow(item: item, working: model.working.contains(item.id))
                 if gone {
                     Label("It has left the list: done, or taken off.", systemImage: "checkmark.circle")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Look.quiet)
                 }
             }
+            .lookCard()
             if !messages.isEmpty {
-                Section("What \(item.app.name) says") {
-                    ForEach(messages, id: \.self) { Text($0).font(.subheadline) }
+                LookSection("What \(item.app.name) says") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(messages, id: \.self) { Text($0).font(.subheadline) }
+                    }
+                    .lookCard()
                 }
             }
             if !gone {
-                Section {
-                    if item.needsImport {
-                        Button { importing = true } label: { Label("Import it by hand", systemImage: "square.and.arrow.down") }
-                    }
-                    if item.torrentHash != nil {
-                        Button {
-                            Task { await model.togglePause(item, app) }
-                        } label: {
-                            Label(item.isPaused ? "Resume" : "Pause", systemImage: item.isPaused ? "play.fill" : "pause.fill")
-                        }
-                    }
-                    Button(role: .destructive) { removing = true } label: { Label("Take it off the list…", systemImage: "xmark.circle") }
-                }
-                .disabled(model.working.contains(item.id))
+                actions
             }
-            Section {
-                if let id = item.movieId {
-                    NavigationLink("Open the movie") { ArrMovieView(id: id, title: item.title) }
-                } else if let id = item.seriesId {
-                    NavigationLink("Open the show") { ArrSeriesView(id: id, title: item.title) }
-                }
+            if let id = item.movieId {
+                LinkCard("Open the movie", symbol: "film") { ArrMovieView(id: id, title: item.title) }
+            } else if let id = item.seriesId {
+                LinkCard("Open the show", symbol: "tv") { ArrSeriesView(id: id, title: item.title) }
             }
-            Section("Details") {
+            DetailsCard {
                 let record = item.record
                 if let release = record.title {
                     Text(release)
@@ -102,6 +91,25 @@ struct DownloadDetailView: View {
         .outcomeToast(model.outcome)
     }
 
+    private var actions: some View {
+        VStack(spacing: 10) {
+            if item.needsImport {
+                Button("Import by hand") { importing = true }
+                    .buttonStyle(.main)
+            }
+            if item.torrentHash != nil {
+                Button(item.isPaused ? "Resume" : "Pause") {
+                    Task { await model.togglePause(item, app) }
+                }
+                .buttonStyle(.quiet)
+            }
+            Button("Take it off the list…") { removing = true }
+                .foregroundStyle(Look.bad)
+                .frame(minHeight: 44)
+        }
+        .disabled(model.working.contains(item.id))
+    }
+
     private var messages: [String] {
         var all: [String] = []
         if let error = item.record.errorMessage, !error.isEmpty { all.append(error) }
@@ -140,7 +148,7 @@ private struct RemoveDownloadSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            LookForm {
                 if app.canDelete {
                     Section {
                         Toggle("Delete the download too", isOn: $remove)
@@ -208,7 +216,7 @@ struct ImportView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            LookList {
                 if let error = model.error {
                     Section {
                         ErrorRow(error: error)
@@ -219,7 +227,7 @@ struct ImportView: View {
                         LoadingRow()
                     } else if model.loaded, model.files.isEmpty {
                         Text("There are no files to import.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Look.quiet)
                     }
                     ForEach(model.files) { file in
                         Button {
@@ -283,26 +291,26 @@ private struct ImportRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                .foregroundStyle(chosen ? Look.accent : Look.quiet)
             VStack(alignment: .leading, spacing: 3) {
                 Text(file.match ?? "Not matched")
                     .font(.subheadline.weight(.semibold))
                 Text(file.name)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                     .lineLimit(2)
                 Text([file.quality, Format.bytes(file.size)].joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
                 if file.replaces {
                     Label("Replaces the file that's there", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                        .font(.footnote)
+                        .foregroundStyle(Look.warn)
                 }
                 ForEach(file.rejections, id: \.self) {
                     Text($0)
-                        .font(.caption2)
-                        .foregroundStyle(.orange)
+                        .font(.caption)
+                        .foregroundStyle(Look.warn)
                 }
             }
         }

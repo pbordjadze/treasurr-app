@@ -1,64 +1,91 @@
 import SwiftUI
 import TreasurrKit
 
-/// What the Live TV tab lists.
-enum LiveFilter: Hashable {
-    case all
-    case sport(String)
-    case channels
+/// Games: what's on now as cards to watch, then what comes later to reserve.
+struct LiveGames: View {
+    let model: FamilyWatchModel
+    let reservations: ReservationsModel
 
-    /// The sport whose games show: "" for every one, nil for no games.
-    func sport(of sports: [String]) -> String? {
-        switch self {
-        case .all: ""
-        case .sport(let sport): sports.contains(sport) ? sport : ""
-        case .channels: nil
-        }
+    @Environment(FamilyAppModel.self) private var app
+    /// "" for every sport.
+    @State private var sport = ""
+    @State private var all = false
+    @State private var picked: LiveGame?
+
+    private static let short = 8
+
+    init(model: FamilyWatchModel, reservations: ReservationsModel) {
+        self.model = model
+        self.reservations = reservations
     }
-}
 
-/// Square buttons: everything, each sport that has games, the channels.
-struct LiveFilterPicker: View {
-    let sports: [String]
-    @Binding var shows: LiveFilter
-
-    init(sports: [String], shows: Binding<LiveFilter>) {
-        self.sports = sports
-        self._shows = shows
-    }
+    /// Every sport again once the picked one has no games left.
+    private var wanted: String? { model.sports.contains(sport) ? sport : nil }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-            button(.all, "All", "square.grid.2x2.fill")
-            ForEach(sports, id: \.self) { sport in
-                button(.sport(sport), sport.capitalized, Self.symbol(sport))
+        let games = model.leagues(wanted).flatMap(\.games)
+        let live = games.filter(model.isLive)
+        let later = games.filter { !model.isLive($0) }.sorted { $0.start < $1.start }
+        VStack(alignment: .leading, spacing: 28) {
+            if live.isEmpty {
+                LookHeading("No games right now") { sports }
+            } else {
+                LookSection("On now") {
+                    ForEach(live) { game in
+                        LiveGameCard(game: game, model: model)
+                    }
+                } trailing: { sports }
             }
-            button(.channels, "Channels", "tv")
+            if !later.isEmpty {
+                LookSection("Later") {
+                    RowsCard(all ? later : Array(later.prefix(Self.short))) { game in
+                        LaterGameRow(game: game, channel: model.channel(of: game)?.name, reservations: reservations) {
+                            picked = game
+                        }
+                    }
+                    if !all, later.count > Self.short {
+                        Button("Show all \(later.count)") {
+                            withAnimation(.smooth(duration: 0.25)) { all = true }
+                        }
+                        .buttonStyle(.quiet)
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "Reserve Live TV for \(picked?.name ?? "this")?",
+            isPresented: Binding { picked != nil } set: { if !$0 { picked = nil } },
+            titleVisibility: .visible, presenting: picked
+        ) { game in
+            Button("Reserve") {
+                Task {
+                    guard let channel = model.channel(of: game) else { return }
+                    // The tab says how it went.
+                    _ = await reservations.reserve(game.programme, on: channel, app)
+                }
+            }
+        } message: { _ in
+            Text("Others can still watch this channel then, but no other one. Start watching within 15 minutes, or it opens up for everyone.")
         }
     }
 
-    private func button(_ filter: LiveFilter, _ name: String, _ symbol: String) -> some View {
-        let on = shows == filter
-        return Button {
-            withAnimation(.smooth(duration: 0.25)) { shows = filter }
-        } label: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .accessibilityHidden(true)
-                Text(name)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+    @ViewBuilder private var sports: some View {
+        if model.sports.count > 1 {
+            Menu {
+                Picker("Sport", selection: $sport) {
+                    Text("All sports").tag("")
+                    ForEach(model.sports, id: \.self) { name in
+                        Label(name.capitalized, systemImage: Self.symbol(name)).tag(name)
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(wanted?.capitalized ?? "All sports")
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .frame(minHeight: 44)
             }
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .padding(.horizontal, 4)
-            .background(on ? LiveTheme.steel : LiveTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? LiveTheme.accent : .clear, lineWidth: 2))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     static func symbol(_ sport: String) -> String {
@@ -80,142 +107,118 @@ struct LiveFilterPicker: View {
     }
 }
 
-/// A league and its games. Tap one that's on to watch it, a later one to
-/// reserve Live TV for it.
-struct LeagueCard: View {
-    let league: LiveLeague
+/// A game that's on. The whole card plays it.
+private struct LiveGameCard: View {
+    let game: LiveGame
     let model: FamilyWatchModel
-    let reservations: ReservationsModel
 
     @Environment(FamilyAppModel.self) private var app
-    @State private var all = false
-    @State private var picked: LiveGame?
-    /// Room for "10:30 PM" on one line, growing with the text size.
-    @ScaledMetric(relativeTo: .callout) private var timeWidth: CGFloat = 76
 
-    private static let short = 4
-
-    init(league: LiveLeague, model: FamilyWatchModel, reservations: ReservationsModel) {
-        self.league = league
+    init(game: LiveGame, model: FamilyWatchModel) {
+        self.game = game
         self.model = model
-        self.reservations = reservations
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(league.name)
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(LiveTheme.steel)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(all ? league.games : Array(league.games.prefix(Self.short))) { game in
-                row(game)
-                Divider()
-                    .overlay(LiveTheme.background)
-            }
-            if !all, league.games.count > Self.short {
-                Button("Show all \(league.games.count)") {
-                    withAnimation(.smooth(duration: 0.25)) { all = true }
-                }
-                    .font(.callout.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-        }
-        .background(LiveTheme.card)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .confirmationDialog(
-            "Reserve Live TV for \(picked?.name ?? "this")?",
-            isPresented: Binding { picked != nil } set: { if !$0 { picked = nil } },
-            titleVisibility: .visible, presenting: picked
-        ) { game in
-            Button("Reserve") {
-                Task {
-                    guard let channel = model.channel(of: game) else { return }
-                    // The tab says how it went.
-                    _ = await reservations.reserve(game.programme, on: channel, app)
-                }
-            }
-        } message: { _ in
-            Text("Others can still watch this channel then, but no other one. Start watching within 15 minutes, or it opens up for everyone.")
-        }
-    }
-
-    @ViewBuilder private func row(_ game: LiveGame) -> some View {
         let channel = model.channel(of: game)
-        let live = model.isLive(game)
-        let refusal = live ? nil : reservations.refusal(game.programme)
-        let can = live ? channel.map(model.canWatch) ?? false : refusal == nil && !reservations.working
+        let can = channel.map(model.canWatch) ?? false
         Button {
-            if !live {
-                picked = game
-            } else if let channel {
-                Task { await model.watch(channel, app) }
-            }
+            guard let channel else { return }
+            Task { await model.watch(channel, app) }
         } label: {
-            HStack(spacing: 12) {
-                when(game, live)
-                    .frame(width: timeWidth, alignment: .leading)
-                VStack(alignment: .leading, spacing: 3) {
-                    if let teams = game.teams, teams.count == 2 {
-                        Text(teams[0])
-                        Text(teams[1])
-                    } else {
-                        Text(game.title)
-                        if let venue = game.venue {
-                            Text(venue)
-                                .font(.callout)
-                                .foregroundStyle(.white.opacity(0.75))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: LiveGames.symbol(game.sport))
+                    Text("\(game.league) · until \(game.end.formatted(date: .omitted, time: .shortened))")
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Look.quiet)
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let teams = game.teams, teams.count == 2 {
+                            Text(teams[0])
+                            Text(teams[1])
+                        } else {
+                            Text(game.title)
+                            if let venue = game.venue {
+                                Text(venue)
+                                    .font(.callout)
+                                    .foregroundStyle(Look.quiet)
+                            }
                         }
                     }
+                    .font(.look(.title2))
+                    Spacer(minLength: 0)
+                    Label("Watch", systemImage: can ? "play.fill" : "lock.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(can ? Color.white : Look.quiet)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 40)
+                        .background(can ? Look.plum : Look.fill, in: Capsule())
+                        .fixedSize()
+                }
+                HStack(spacing: 6) {
                     Text(channel?.name ?? "")
-                        .font(.callout)
-                        .foregroundStyle(.white.opacity(0.7))
-                    if let refusal {
-                        Text(refusal)
-                            .font(.callout)
-                            .foregroundStyle(Theme.gold)
-                    } else if live, let channel, model.isOn(channel) {
+                        .foregroundStyle(Look.quiet)
+                    if let channel, model.isOn(channel) {
                         Text("On now, you can join")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(Theme.mint)
+                            .foregroundStyle(Look.good)
                     }
                 }
-                .font(.headline)
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: !can ? "lock.fill" : live ? "play.circle.fill" : "calendar.badge.plus")
-                    .font(.title2)
-                    .foregroundStyle(can ? LiveTheme.accent : .white.opacity(0.7))
-                    .accessibilityHidden(true)
+                .font(.footnote.weight(.medium))
             }
-            .padding(14)
-            .contentShape(Rectangle())
+            .multilineTextAlignment(.leading)
+            .lookCard()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .disabled(!can)
-        .opacity(can ? 1 : 0.55)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(!can ? "" : live ? "Plays this game" : "Reserves Live TV for this game")
+        .accessibilityHint(can ? "Plays this game" : "Can't play while someone else is watching")
+    }
+}
+
+private struct LaterGameRow: View {
+    let game: LiveGame
+    let channel: String?
+    let reservations: ReservationsModel
+    let onReserve: () -> Void
+
+    init(game: LiveGame, channel: String?, reservations: ReservationsModel, onReserve: @escaping () -> Void) {
+        self.game = game
+        self.channel = channel
+        self.reservations = reservations
+        self.onReserve = onReserve
     }
 
-    @ViewBuilder private func when(_ game: LiveGame, _ live: Bool) -> some View {
-        if live {
-            Text("LIVE")
-                .font(.footnote.weight(.heavy))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(LiveTheme.live, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        } else {
-            VStack(alignment: .leading, spacing: 1) {
-                if !Calendar.current.isDateInToday(game.start) {
-                    Text(game.start.formatted(.dateTime.weekday(.abbreviated)))
+    var body: some View {
+        let refusal = reservations.refusal(game.programme)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(game.name)
+                    .font(.look(.headline))
+                Text([when, game.league, channel].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(Look.quiet)
+                if let refusal {
+                    Text(refusal)
+                        .font(.footnote)
+                        .foregroundStyle(Look.warn)
                 }
-                Text(game.start.formatted(date: .omitted, time: .shortened))
             }
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(LiveTheme.accent)
+            Spacer(minLength: 0)
+            if refusal == nil {
+                Button("Reserve", action: onReserve)
+                    .buttonStyle(.quietSmall)
+                    .fixedSize()
+                    .disabled(reservations.working)
+                    .accessibilityLabel("Reserve Live TV for \(game.name)")
+            }
         }
+    }
+
+    private var when: String {
+        let time = game.start.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(game.start)
+            ? time : "\(game.start.formatted(.dateTime.weekday(.abbreviated))) \(time)"
     }
 }
