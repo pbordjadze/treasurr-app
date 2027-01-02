@@ -804,7 +804,8 @@ extension APIClient {
     }
 
     public func radarrCalendar(from start: Date, to end: Date) async throws -> [ArrMovie] {
-        try await get("/v1/radarr/api/v3/calendar", query: Self.span(start, end))
+        // Radarr's days are midnight UTC, which west of it is the day before.
+        try await get("/v1/radarr/api/v3/calendar", query: Self.span(start.addingTimeInterval(-86_400), end))
     }
 
     public func sonarrCalendar(from start: Date, to end: Date) async throws -> [ArrEpisode] {

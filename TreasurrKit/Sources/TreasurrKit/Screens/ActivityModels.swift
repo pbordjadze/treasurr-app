@@ -115,6 +115,13 @@ public final class DownloadsModel {
         }
     }
 
+    /// The other rows of the same download: a season pack is one torrent with a
+    /// row per episode, and deleting it deletes them all.
+    public func sharing(_ item: DownloadItem) -> [DownloadItem] {
+        guard let download = item.record.downloadId.nonEmpty else { return [] }
+        return items.filter { $0.id != item.id && $0.app == item.app && $0.record.downloadId == download }
+    }
+
     /// Takes a download off the Arr's list. `remove` also deletes the torrent
     /// and what it downloaded, `block` marks the release as bad, and `search`
     /// then looks for another.
@@ -125,7 +132,10 @@ public final class DownloadsModel {
         defer { working.remove(item.id) }
         let name = shortName(item.title)
         let search = block && search
-        let reason = remove ? "Delete the download of \(name)" : "Take \(name) off the list"
+        let others = sharing(item).count
+        let reason = remove
+            ? "Delete the download of \(name)" + (others > 0 ? " and \(others) more in it" : "")
+            : "Take \(name) off the list"
         let done = search ? "Looking for another \(name)" : remove ? "Deleted the download of \(name)" : "Took \(name) off the list"
         let result = await context.write(reason, done: done) { client in
             try await client.arrUnqueue(item.app, queueId: item.queueId, remove: remove, block: block, search: search)

@@ -79,9 +79,9 @@ public final class ArrMovieModel {
         working = true
         defer { working = false }
         let result = await context.write("Delete the file of \(title)", done: "Deleted the file of \(title)") { client in
-            // First, so it can't be downloaded again in between.
-            if unmonitor { try await client.radarrSetMonitored(movieIds: [id], false) }
             try await client.arrDeleteFiles(.radarr, id: id, title: title, files: [file.id])
+            guard unmonitor else { return }
+            try await stillMonitored { try await client.radarrSetMonitored(movieIds: [id], false) }
         }
         guard let result else { return }
         outcome = result
@@ -120,6 +120,17 @@ public final class ArrMovieModel {
             try await client.arrCommand(.moviesSearch(movieIds: [id]))
         }
         if let result { outcome = result }
+    }
+}
+
+/// Monitoring goes off after the files are gone, so a refused delete changes
+/// nothing. When only this half fails, say which half.
+private func stillMonitored(_ call: () async throws -> Void) async throws {
+    do {
+        try await call()
+    } catch {
+        throw APIError.server(
+            status: 502, code: "still_monitored", message: "Deleted, but it's still monitored. Switch that off by hand.")
     }
 }
 
@@ -239,8 +250,9 @@ public final class ArrSeriesModel {
     }
 
     /// Deletes these episodes' files. `name` says which: "S02E03", "season 2".
+    /// With `season`, unmonitoring covers all of it, episodes without a file too.
     public func deleteFiles(
-        of episodes: [ArrEpisode], named name: String, unmonitor: Bool, _ context: GatewayContext
+        of episodes: [ArrEpisode], named name: String, season: Int? = nil, unmonitor: Bool, _ context: GatewayContext
     ) async {
         guard let title = series?.title else { return }
         let losing = sharing(episodes)
@@ -254,8 +266,12 @@ public final class ArrSeriesModel {
         let result = await context.write(
             "Delete \(what) of \(title) \(name)", done: "Deleted \(what) of \(title) \(name)"
         ) { client in
-            if unmonitor { try await client.sonarrSetMonitored(episodeIds: losingIds, false) }
             try await client.arrDeleteFiles(.sonarr, id: id, title: title, files: files)
+            guard unmonitor else { return }
+            try await stillMonitored {
+                if let season { try await client.sonarrSetMonitored(seriesId: id, season: season, false) }
+                try await client.sonarrSetMonitored(episodeIds: losingIds, false)
+            }
         }
         guard let result else { return }
         outcome = result

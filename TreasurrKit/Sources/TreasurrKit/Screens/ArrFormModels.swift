@@ -26,6 +26,8 @@ public final class AddTitleModel {
     public private(set) var searched: String?
     public private(set) var searching = false
     public private(set) var error: APIError?
+    /// Why the choices for the form didn't load.
+    public private(set) var optionsError: APIError?
     public private(set) var outcome: WriteOutcome?
     public private(set) var adding = false
     public private(set) var options: ArrOptions?
@@ -90,9 +92,9 @@ public final class AddTitleModel {
             let fresh = try await client.arrOptions(app)
             choices.settle(fresh)
             options = fresh
-            error = context.report(nil)
+            optionsError = context.report(nil)
         } catch {
-            if let apiError = context.report(error) { self.error = apiError }
+            if let apiError = context.report(error) { optionsError = apiError }
         }
     }
 

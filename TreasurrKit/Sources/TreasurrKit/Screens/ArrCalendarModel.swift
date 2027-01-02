@@ -169,8 +169,15 @@ public final class ArrCalendarModel {
         async let episodesCall = client.sonarrCalendar(from: from, to: to)
         var failure: (any Error)?
         var fresh: [CalendarEntry] = []
-        do { fresh += Self.entries(try await moviesCall, calendar) } catch { failure = error }
-        do { fresh += Self.entries(try await episodesCall) } catch { failure = failure ?? error }
+        var answered = false
+        do {
+            fresh += Self.entries(try await moviesCall, calendar)
+            answered = true
+        } catch { failure = error }
+        do {
+            fresh += Self.entries(try await episodesCall)
+            answered = true
+        } catch { failure = failure ?? error }
         guard run == self.run else { return false }
         if let failure {
             if let apiError = context.report(failure) { error = apiError }
@@ -180,11 +187,13 @@ public final class ArrCalendarModel {
             error = context.report(nil)
             if replacing { entries = [:] }
             for entry in fresh { entries[entry.id] = entry }
-            loaded = true
         }
-        if !replacing, failure == nil { end = max(end, to) }
+        if answered {
+            loaded = true
+            end = max(end, to)
+        }
         arrange()
-        return failure == nil
+        return answered
     }
 
     private func arrange() {

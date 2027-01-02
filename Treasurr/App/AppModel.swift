@@ -116,6 +116,7 @@ final class AppModel {
         let stored = StoredSession(baseURL: link.baseURL, token: result.token, device: result.device, pairedAt: .now)
         try Keychain.saveSession(stored)
         ResponseCache.shared.clear()
+        LibrarySpotlight.clear()
         session = stored
         ImageLoader.shared.client = client
         isLocked = false

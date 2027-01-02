@@ -306,14 +306,50 @@ struct ArrManageTests {
         let writes = await fake.recorder.writes
         #expect(writes.map(\.bodyText) == [
             #"{"monitored":false,"season":5,"seriesId":12}"#,
-            #"{"episodeIds":[1,2],"monitored":false}"#,
             #"{"files":[30],"id":12,"title":"Sherlock Holmes"}"#,
+            #"{"episodeIds":[1,2],"monitored":false}"#,
             #"{"exclude":false,"files":true,"id":12,"title":"Sherlock Holmes"}"#,
         ])
         // Without Face ID nothing goes out.
         context.allowWrites = false
         #expect(await model.delete(files: true, exclude: false, context) == false)
         #expect(await fake.recorder.writes.count == 4)
+    }
+
+    @Test func refusedDeleteKeepsMonitoring() async throws {
+        let fake = FakeGateway { method, path, _ in
+            switch (method, path) {
+            case ("GET", "/v1/radarr/api/v3/movie/1"): .body(200, #"{"id":1,"title":"Film","monitored":true}"#)
+            case ("GET", _): .body(200, "[]")
+            default: .body(409, #"{"error":{"code":"refused","message":"nothing was deleted"}}"#)
+            }
+        }
+        let context = FakeContext(fake)
+        let model = ArrMovieModel(id: 1)
+        await model.load(context)
+        await model.delete(try decode(#"{"id":9}"#), unmonitor: true, context)
+        #expect(model.outcome?.message == "nothing was deleted" && model.movie?.isMonitored == true)
+        #expect(await fake.recorder.writes.map(\.gatewayPath) == ["/v1/arr/radarr/files/delete"])
+    }
+
+    @Test func oneArrDown() async throws {
+        let fake = FakeGateway { _, path, query in
+            guard path.contains("radarr") else { return .empty(502) }
+            if path.hasSuffix("calendar") { return .body(200, "[]") }
+            let type = query["eventType"] == "4" ? "downloadFailed" : "grabbed"
+            return .body(200, #"{"page":1,"pageSize":50,"records":[{"id":1,"eventType":"\#(type)","date":"2026-12-30T00:00:00Z"}]}"#)
+        }
+        let context = FakeContext(fake)
+        let calendar = ArrCalendarModel(settings: nil)
+        await calendar.refresh(context)
+        let end = calendar.end
+        await calendar.later(context)
+        #expect(calendar.loaded && calendar.error != nil && calendar.end > end)
+        let history = ArrHistoryModel()
+        await history.refresh(context)
+        history.kind = .failed
+        await history.refresh(context)
+        #expect(history.items.map(\.event.kind) == [.failed] && history.error != nil)
     }
 
     @Test func fileDetails() throws {

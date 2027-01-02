@@ -143,9 +143,10 @@ private struct AddFormView: View {
                         .font(.footnote)
                 }
             }
-            if let error = model.error {
+            if model.options == nil, let error = model.optionsError {
                 Section {
                     ErrorRow(error: error)
+                    Button("Try again") { Task { await model.loadOptions(context) } }
                 }
             }
             if let options = model.options {
@@ -194,7 +195,7 @@ private struct AddFormView: View {
                     }
                     .disabled(model.adding || options.profiles.isEmpty || options.folders.isEmpty)
                 }
-            } else if model.error == nil {
+            } else if model.optionsError == nil {
                 Section {
                     LoadingRow()
                 }

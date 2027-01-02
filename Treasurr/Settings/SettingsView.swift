@@ -99,7 +99,7 @@ struct SettingsView: View {
                     Text("Spotlight shows your movies and shows when you search this phone, even while Treasurr is locked. Opening one still asks for Face ID.")
                 }
                 .onChange(of: spotlight) { _, on in
-                    if !on { LibrarySpotlight.clear() }
+                    if on { LibrarySpotlight.updateFromCache() } else { LibrarySpotlight.clear() }
                 }
                 Section("About") {
                     LabeledContent("Treasurr", value: Bundle.main.appVersion)

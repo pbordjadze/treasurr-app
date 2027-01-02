@@ -289,7 +289,7 @@ struct ArrSeasonView: View {
         Task {
             await model.deleteFiles(
                 of: season.episodes, named: season.number == 0 ? "specials" : "season \(season.number)",
-                unmonitor: unmonitor, app)
+                season: season.number, unmonitor: unmonitor, app)
         }
     }
 }

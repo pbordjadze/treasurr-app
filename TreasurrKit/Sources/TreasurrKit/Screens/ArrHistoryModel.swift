@@ -44,6 +44,9 @@ public final class ArrHistoryModel {
 
     public init() {}
 
+    /// More than the first page is loaded, and for the current filter.
+    public var hasOlderPages: Bool { shown == .some(kind) && pages.values.contains { $0 > 1 } }
+
     public var hasMore: Bool { finished.count < 2 }
 
     public func refresh(_ context: GatewayContext) async {
@@ -90,8 +93,8 @@ public final class ArrHistoryModel {
         guard run == self.run else { return }
         if let failure {
             if let apiError = context.report(failure) { error = apiError }
-            // Keep the old list rather than half of a new one, unless there's none.
-            if !items.isEmpty || fetched.isEmpty { return }
+            // Keep the old list rather than half of a new one, unless it's another filter's.
+            if fetched.isEmpty || (!items.isEmpty && shown == .some(kind)) { return }
         } else {
             error = context.report(nil)
         }

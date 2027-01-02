@@ -61,7 +61,8 @@ struct HistoryList: View {
         }
         .refreshable { await model.refresh(app) }
         .task(id: "\(model.kind?.rawValue ?? "") \(scenePhase == .active)") {
-            guard scenePhase == .active else { return }
+            // Back from an event further down: keep the place. Pulling down refreshes.
+            guard scenePhase == .active, !model.hasOlderPages else { return }
             await model.refresh(app)
         }
     }

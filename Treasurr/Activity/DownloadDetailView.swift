@@ -132,6 +132,12 @@ private struct RemoveDownloadSheet: View {
 
     private var working: Bool { model.working.contains(item.id) }
 
+    private var sharedNote: String {
+        let others = model.sharing(item).compactMap(\.subtitle).sorted()
+        guard !others.isEmpty else { return "" }
+        return " It's one download that also holds \(others.formatted(.list(type: .and)))."
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -140,7 +146,7 @@ private struct RemoveDownloadSheet: View {
                         Toggle("Delete the download too", isOn: $remove)
                     } footer: {
                         Text(remove
-                            ? "Deletes the torrent and what it downloaded, and stops seeding it. What's already in the library stays."
+                            ? "Deletes the torrent and what it downloaded, and stops seeding it. What's already in the library stays.\(sharedNote)"
                             : "The torrent stays in qBittorrent; \(item.app.name) just stops following it.")
                     }
                 }

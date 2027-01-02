@@ -136,6 +136,13 @@ enum LibrarySpotlight {
         index.indexSearchableItems(items, completionHandler: nil)
     }
 
+    /// Switched on: index what the last visits left, without opening the tab.
+    static func updateFromCache() {
+        let cache = ResponseCache.shared
+        if let movies = cache.decoded([ArrMovie].self, "radarr-library") { update(movies) }
+        if let shows = cache.decoded([ArrSeries].self, "sonarr-library") { update(shows) }
+    }
+
     static func clear() {
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain], completionHandler: nil)
     }

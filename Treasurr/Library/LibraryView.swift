@@ -71,9 +71,11 @@ struct LibraryView: View {
             router.request = nil
             switch request {
             case .section(let section):
+                adding = nil
                 path = []
                 self.section = section
             case .open(let route):
+                adding = nil
                 section = route.app == .radarr ? .movies : .shows
                 path = [route]
             case .add(let app, let query):
