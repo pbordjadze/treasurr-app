@@ -4,11 +4,9 @@ name: CI
 # nothing: the apps are installed from TestFlight (testflight.yml).
 # Never use a self-hosted runner here: this repository is public, and a stranger's pull request
 # would run its code on that machine.
+# It runs on pull requests only: a second run after the merge would test the same code again.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
