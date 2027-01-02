@@ -28,7 +28,7 @@ struct FamilyTabs: View {
             if home.hasLiveTV { app.tab = tab }
         }) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: FamilyAppModel.Tab.library) {
-                LibraryView(home: home, library: library, share: share, suggest: suggest)
+                FamilyLibraryView(home: home, library: library, share: share, suggest: suggest)
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
@@ -81,7 +81,7 @@ private enum LibraryRoute: Hashable {
 
 /// Everything in one list: what's here says Watch, the rest Request. Search
 /// and the choices on top narrow it.
-struct LibraryView: View {
+struct FamilyLibraryView: View {
     let home: FamilyHomeModel
     let library: FamilyLibraryModel
     let share: FamilyShareModel
