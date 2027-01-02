@@ -41,10 +41,21 @@ final class FamilyAppModel {
 
     init(role: Role = .app) {
         self.role = role
-        let stored = Keychain.load(FamilyAccount.self, service: Self.service(role), account: Self.keychainAccount)
+        let pretend = Screenshots.server.map {
+            FamilyAccount(
+                baseURL: $0, token: "pretend", person: FamilyPerson(id: "1", name: "Ada"),
+                device: FamilyJoinResult.Device(id: "1", name: "iPhone"))
+        }
+        let stored = pretend ?? Keychain.load(FamilyAccount.self, service: Self.service(role), account: Self.keychainAccount)
         account = stored
         if role == .app {
             ImageLoader.shared.client = stored.map { APIClient(baseURL: $0.baseURL, token: $0.token) }
+        }
+        switch Screenshots.screen {
+        case "livetv": tab = .liveTV
+        case "find": tab = .find
+        case "title": titleToOpen = FamilyTitleRef("movie-1")
+        default: break
         }
     }
 

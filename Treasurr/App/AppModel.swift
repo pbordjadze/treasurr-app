@@ -40,10 +40,15 @@ final class AppModel {
     static let relockAfter: TimeInterval = 120
 
     init() {
-        let stored = Keychain.loadSession()
+        let pretend = Screenshots.server.map {
+            StoredSession(
+                baseURL: $0, token: "pretend", device: DeviceInfo(id: "1", name: "iPhone", scopes: ["read", "write", "admin"]),
+                pairedAt: .now)
+        }
+        let stored = pretend ?? Keychain.loadSession()
         session = stored
-        isLocked = stored != nil
-        autoUnlockPending = stored != nil
+        isLocked = stored != nil && (pretend == nil || Screenshots.screen == "lock")
+        autoUnlockPending = stored != nil && pretend == nil
         ImageLoader.shared.client = stored.map { APIClient(baseURL: $0.baseURL, token: $0.token) }
     }
 

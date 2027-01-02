@@ -95,6 +95,16 @@ struct MainTabs: View {
             // Channels that stopped working (the provider renamed them).
             .badge(liveTV.broken.count)
         }
+        .onAppear {
+            switch Screenshots.screen {
+            case "movie": router.request = .open(LibraryRoute(.radarr, id: 1, title: "The Long Harbor"))
+            case "library": tab = .library
+            case "requests": tab = .requests
+            case "downloads": tab = .downloads
+            case "livetv": tab = .liveTV
+            default: break
+            }
+        }
         // From Siri, Shortcuts or Spotlight; waits here while the app is locked.
         .onChange(of: router.request, initial: true) { _, request in
             if request != nil { tab = .library }
