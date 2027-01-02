@@ -91,6 +91,29 @@ struct FamilySuggestTests {
         #expect(again.rows.count == 2 && !again.has(film))
     }
 
+    @Test func failuresAreTakenBack() async {
+        // Only the first of two fails: that one comes back, the other stays away.
+        let one = FakeGateway { method, path, _ in
+            method == "GET" ? .body(200, Self.rows) : path.hasSuffix("/3") ? .slow(.empty(503)) : .empty(204)
+        }
+        let model = FamilySuggestModel(cache: .disabled)
+        await model.refresh(FakeContext(one))
+        let first = model.rows[1].titles[0], second = model.rows[2].titles[0]
+        async let no: Void = model.notForMe(first, FakeContext(one))
+        try? await Task.sleep(for: .milliseconds(20))
+        await model.notForMe(second, FakeContext(one))
+        await no
+        #expect(model.has(first) && !model.has(second) && model.undo?.id == second.id && model.problem != nil)
+
+        // Offline, "Not for me" and then Undo: as it was.
+        let down = FakeContext(FakeGateway { _, _, _ in .slow(.empty(503)) })
+        async let again: Void = model.notForMe(first, down)
+        try? await Task.sleep(for: .milliseconds(20))
+        await model.takeBack(down)
+        await again
+        #expect(model.has(first) && model.undo == nil)
+    }
+
     @Test func askedAndSimilar() async throws {
         let model = FamilySuggestModel(cache: .disabled)
         let context = FakeContext(Self.gateway())

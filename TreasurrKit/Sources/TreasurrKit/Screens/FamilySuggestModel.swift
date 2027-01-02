@@ -23,6 +23,9 @@ public final class FamilySuggestModel {
     /// One "Not for me" or Undo at a time, in the order they were tapped.
     private var writing: Task<Void, Never>?
     private var taps = 0
+    /// The latest tap on each title, and what the server last agreed to.
+    private var lastTap: [String: Int] = [:]
+    private var agreed: [String: Bool] = [:]
 
     static let cacheKey = "family-suggestions"
     /// The server remembers them all; these are for the last copy.
@@ -88,18 +91,21 @@ public final class FamilySuggestModel {
     private func set(_ title: FamilyTitle, not isNot: Bool, _ context: any GatewayContext) async {
         guard let client = context.client else { return }
         problem = nil
+        if agreed[title.id] == nil { agreed[title.id] = not.contains(title.id) }
         mark(title, isNot)
         taps += 1
+        lastTap[title.id] = taps
         let tap = taps, before = writing
         let write = Task {
             await before?.value
             do {
                 try await client.familyNotForMe(title, isNot)
+                agreed[title.id] = isNot
             } catch {
-                // What they chose since counts, not this.
-                guard let apiError = context.report(error), tap == taps else { return }
-                mark(title, !isNot)
-                if isNot == false { undo = nil }
+                // What they chose since for this title counts, not this.
+                guard let apiError = context.report(error), tap == lastTap[title.id] else { return }
+                mark(title, agreed[title.id] ?? !isNot)
+                if undo?.id == title.id { undo = nil }
                 problem = apiError.familyMessage
             }
         }
