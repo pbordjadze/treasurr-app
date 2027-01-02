@@ -1,0 +1,40 @@
+name: Testers
+
+# Gives Paul's TV to the people the owner invited, without review: App Store Connect > Users and
+# Access > +, with the Marketing role and access to that one app. Run it on main once they have
+# accepted Apple's email; TestFlight then emails them, and they get every build from then on.
+# It invites nobody itself, and says only how many, because this repository's logs are public.
+#
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8, as in testflight.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testers
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # pipefail
+
+jobs:
+  testers:
+    name: Paul's TV
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Add who has accepted
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" ci/app_store_connect.py testers com.pbordjadze.paulstv
