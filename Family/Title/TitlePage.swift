@@ -6,18 +6,25 @@ import TreasurrKit
 struct TitlePage: View {
     let home: FamilyHomeModel
     let share: FamilyShareModel
+    let suggest: FamilySuggestModel
+    let onOpen: (FamilyTitle) -> Void
     let onAsked: (FamilyRequest) -> Void
 
     @Environment(FamilyAppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @State private var model: FamilyTitleModel
     @State private var choosingSeasons = false
     @State private var sending = false
+    @State private var similar = FamilySimilarModel()
 
-    init(title: FamilyTitle, home: FamilyHomeModel, share: FamilyShareModel, onAsked: @escaping (FamilyRequest) -> Void) {
+    init(title: FamilyTitle, home: FamilyHomeModel, share: FamilyShareModel, suggest: FamilySuggestModel,
+         onOpen: @escaping (FamilyTitle) -> Void, onAsked: @escaping (FamilyRequest) -> Void) {
         _model = State(initialValue: FamilyTitleModel(title))
         self.home = home
         self.share = share
+        self.suggest = suggest
+        self.onOpen = onOpen
         self.onAsked = onAsked
     }
 
@@ -35,6 +42,10 @@ struct TitlePage: View {
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 await model.follow(app)
+            }
+            .task(id: model.detail == nil) {
+                // Once the page itself is there.
+                if model.detail != nil { await similar.load(title, app) }
             }
             .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
@@ -58,9 +69,11 @@ struct TitlePage: View {
                     action
                     leaving
                     send
+                    notForMe
                     notes
                     about
                     seasons
+                    moreLikeThis
                 }
                 .animation(.spring(duration: 0.4), value: model.status.stage)
                 .padding(20)
@@ -118,6 +131,28 @@ struct TitlePage: View {
                 Label("Send to someone", systemImage: "paperplane")
             }
             .buttonStyle(.bigQuiet)
+        }
+    }
+
+    /// On something suggested: never again, and back to the rest.
+    @ViewBuilder private var notForMe: some View {
+        if suggest.has(title) {
+            Button {
+                Task { await suggest.notForMe(model.detail?.asTitle ?? title, app) }
+                dismiss()
+            } label: {
+                Label("Not for me", systemImage: "hand.thumbsdown")
+            }
+            .buttonStyle(.bigQuiet)
+        }
+    }
+
+    @ViewBuilder private var moreLikeThis: some View {
+        if !similar.titles.isEmpty {
+            PosterShelf(title: "More like this", symbol: "sparkles", titles: similar.titles, onOpen: onOpen)
+                // The shelf has the page's margins itself.
+                .padding(.horizontal, -20)
+                .padding(.top, 6)
         }
     }
 

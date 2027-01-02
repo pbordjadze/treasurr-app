@@ -9,6 +9,7 @@ struct FamilyTabs: View {
     @State private var home = FamilyHomeModel()
     @State private var library = FamilyLibraryModel()
     @State private var share = FamilyShareModel()
+    @State private var suggest = FamilySuggestModel()
     @State private var channels = FamilyChannelsModel()
     @State private var help = FamilyHelpModel()
     @State private var watch = FamilyWatchModel()
@@ -27,7 +28,7 @@ struct FamilyTabs: View {
             if home.hasLiveTV { app.tab = tab }
         }) {
             Tab("Library", systemImage: "square.grid.2x2.fill", value: FamilyAppModel.Tab.library) {
-                LibraryView(home: home, library: library, share: share)
+                LibraryView(home: home, library: library, share: share, suggest: suggest)
             }
             if home.hasLiveTV {
                 Tab("Live TV", systemImage: "antenna.radiowaves.left.and.right", value: FamilyAppModel.Tab.liveTV) {
@@ -44,15 +45,18 @@ struct FamilyTabs: View {
             home.restore()
             library.restore()
             share.restore()
+            suggest.restore()
             channels.restore()
             replay.restore()
             watch.restore()
             guard scenePhase == .active else { return }
             async let titles: Void = library.refresh(app)
             async let shared: Void = share.refresh(app)
+            async let suggested: Void = suggest.refresh(app)
             await home.refresh(app)
             await titles
             await shared
+            await suggested
             if home.hasLiveTV {
                 await channels.refresh(app)
                 await replay.refresh(app)
@@ -78,6 +82,7 @@ struct LibraryView: View {
     let home: FamilyHomeModel
     let library: FamilyLibraryModel
     let share: FamilyShareModel
+    let suggest: FamilySuggestModel
 
     @Environment(FamilyAppModel.self) private var app
     @State private var path: [LibraryRoute] = []
@@ -91,10 +96,11 @@ struct LibraryView: View {
         [GridItem(.adaptive(minimum: min(scaledPoster, 160)), spacing: 12, alignment: .top)]
     }
 
-    init(home: FamilyHomeModel, library: FamilyLibraryModel, share: FamilyShareModel) {
+    init(home: FamilyHomeModel, library: FamilyLibraryModel, share: FamilyShareModel, suggest: FamilySuggestModel) {
         self.home = home
         self.library = library
         self.share = share
+        self.suggest = suggest
     }
 
     private var searching: Bool { !search.trimmedQuery.isEmpty }
@@ -126,15 +132,17 @@ struct LibraryView: View {
             .refreshable {
                 async let titles: Void = library.refresh(app, startOver: true)
                 async let shared: Void = share.refresh(app)
+                async let suggested: Void = suggest.refresh(app, now: true)
                 await home.refresh(app)
                 await titles
                 await shared
+                await suggested
             }
             .navigationDestination(for: LibraryRoute.self) { route in
                 Group {
                     switch route {
                     case .title(let title):
-                        TitlePage(title: title, home: home, share: share, onAsked: asked)
+                        TitlePage(title: title, home: home, share: share, suggest: suggest, onOpen: open, onAsked: asked)
                             // Another title is another page, also in the same place.
                             .id(title.id)
                     case .requests:
@@ -147,6 +155,7 @@ struct LibraryView: View {
         .sheet(isPresented: $settings) {
             FamilySettingsView(home: home)
         }
+        .overlay(alignment: .bottom) { NotForMeNote(suggest: suggest) }
         .task(id: search.query) {
             // Wait for a pause in typing.
             if searching { try? await Task.sleep(for: .milliseconds(450)) }
@@ -174,10 +183,15 @@ struct LibraryView: View {
         path = [.title(FamilyTitle(wanted))]
     }
 
+    private func open(_ title: FamilyTitle) {
+        path.append(.title(title))
+    }
+
     private func asked(_ request: FamilyRequest) {
         home.asked(request)
         library.asked(request)
         search.asked(request)
+        suggest.asked(request)
         // Their limit has one less left.
         Task { await home.refresh(app) }
     }
@@ -311,8 +325,17 @@ struct LibraryView: View {
         if !share.leaving.isEmpty {
             LeavingSection(share: share) { path.append(.title($0)) }
         }
-        if !home.picks.isEmpty {
-            PosterShelf(title: "You might like", symbol: "heart.fill", titles: home.picks) { path.append(.title($0)) }
+        if let problem = suggest.problem {
+            NoticeBanner(text: problem, symbol: "info.circle")
+                .padding(.horizontal, 20)
+        }
+        if suggest.rows.isEmpty, !home.picks.isEmpty {
+            PosterShelf(title: "You might like", symbol: "heart.fill", titles: home.picks, onOpen: open)
+        }
+        ForEach(suggest.rows) { row in
+            PosterShelf(title: row.heading, symbol: row.because == nil ? "heart.fill" : "sparkles", titles: row.titles, onOpen: open) { title in
+                Task { await suggest.notForMe(title, app) }
+            }
         }
     }
 

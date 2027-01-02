@@ -190,22 +190,26 @@ struct RequestCard: View {
     }
 }
 
-/// A row of posters: "You might like".
+/// A row of posters: "You might like". Holding one down offers "Not for me",
+/// where that makes sense; its page has the button too.
 struct PosterShelf: View {
     let title: String
     let symbol: String
     let titles: [FamilyTitle]
     let onOpen: (FamilyTitle) -> Void
+    let onNot: ((FamilyTitle) -> Void)?
 
     /// Wider posters with larger text, so titles keep their two lines.
     @ScaledMetric(relativeTo: .callout) private var scaledWidth: CGFloat = 128
     private var width: CGFloat { min(scaledWidth, 180) }
 
-    init(title: String, symbol: String, titles: [FamilyTitle], onOpen: @escaping (FamilyTitle) -> Void) {
+    init(title: String, symbol: String, titles: [FamilyTitle], onOpen: @escaping (FamilyTitle) -> Void,
+         onNot: ((FamilyTitle) -> Void)? = nil) {
         self.title = title
         self.symbol = symbol
         self.titles = titles
         self.onOpen = onOpen
+        self.onNot = onNot
     }
 
     var body: some View {
@@ -228,6 +232,11 @@ struct PosterShelf: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if let onNot {
+                                Button("Not for me", systemImage: "hand.thumbsdown") { onNot(item) }
+                            }
+                        }
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(item.year.map { "\(item.title), \($0)" } ?? item.title)
                     }

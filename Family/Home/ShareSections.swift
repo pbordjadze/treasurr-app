@@ -269,3 +269,44 @@ struct SendSheet: View {
         .accessibilityLabel(done ? "Sent to \(friend.name)" : "Send to \(friend.name)")
     }
 }
+
+/// After "Not for me": what that did, and a way back.
+struct NotForMeNote: View {
+    let suggest: FamilySuggestModel
+
+    @Environment(FamilyAppModel.self) private var app
+
+    init(suggest: FamilySuggestModel) {
+        self.suggest = suggest
+    }
+
+    var body: some View {
+        ZStack {
+            if let title = suggest.undo {
+                HStack(spacing: 12) {
+                    Text("We won't suggest \(title.title) again.")
+                        .font(.callout.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Undo") { Task { await suggest.takeBack(app) } }
+                        .font(.headline)
+                        .foregroundStyle(Theme.sky)
+                        .frame(minHeight: 44)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .background(Theme.blue, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .readableWidth(560)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: title.id) {
+                    do { try await Task.sleep(for: .seconds(7)) } catch { return }
+                    suggest.forgetUndo(title)
+                }
+            }
+        }
+        .animation(.spring(duration: 0.35), value: suggest.undo?.id)
+    }
+}
