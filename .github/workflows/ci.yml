@@ -4,11 +4,9 @@ name: CI
 # nothing: the apps are installed from TestFlight (testflight.yml).
 # Never use a self-hosted runner here: this repository is public, and a stranger's pull request
 # would run its code on that machine.
+# It runs on pull requests only: a second run after the merge would test the same code again.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
@@ -31,15 +29,11 @@ jobs:
       - run: swift test --package-path TreasurrKit
 
   build:
-    name: Build ${{ matrix.scheme }}
+    name: Build both apps
     needs: test
+    # One job for both: these Macs are scarce, and GitHub drops a job that waits too long for one.
     runs-on: xcode-27
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 1   # the account's Mac runners are shared with the other apps
-      matrix:
-        scheme: [Treasurr, PaulsTV]
     steps:
       - uses: actions/checkout@v5
       - run: ci/xcode.sh
@@ -47,9 +41,8 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
-      - name: Build (unsigned)
-        run: |
-          xcodebuild build -project Treasurr.xcodeproj -scheme "${{ matrix.scheme }}" \
-            -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build -quiet \
-            CODE_SIGNING_ALLOWED=NO
-          test -f "build/Build/Products/Release-iphoneos/${{ matrix.scheme }}.app/PrivacyInfo.xcprivacy"
+      - name: Build Treasurr (unsigned)
+        run: ci/build.sh Treasurr
+      - name: Build Paul's TV (unsigned)
+        if: ${{ !cancelled() }}
+        run: ci/build.sh PaulsTV

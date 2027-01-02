@@ -6,7 +6,9 @@ name: TestFlight
 # review. Giving a build to anyone else is done in App Store Connect.
 #
 # Signing is Apple's cloud signing with an App Store Connect API key (Admin role), so there is no
-# certificate or profile to keep. The archive is built unsigned and signed on export.
+# certificate or profile to keep. The archive is built unsigned and signed on export. An app's
+# entitlements go in <scheme>.entitlements in its folder (Family/PaulsTV.entitlements): this
+# workflow turns on the matching capabilities at Apple and signs with them.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's text), APPLE_TEAM_ID, and
 # FAMILY_SERVER_URL (the gateway's address, for Paul's TV). The address is a secret because this
@@ -69,8 +71,10 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           apps = [
-              {"scheme": "Treasurr", "bundle": "com.pbordjadze.treasurr", "name": "Treasurr"},
-              {"scheme": "PaulsTV", "bundle": "com.pbordjadze.paulstv", "name": "Pauls TV"},
+              {"scheme": "Treasurr", "bundle": "com.pbordjadze.treasurr", "name": "Treasurr",
+               "entitlements": "Treasurr/Treasurr.entitlements"},
+              {"scheme": "PaulsTV", "bundle": "com.pbordjadze.paulstv", "name": "Pauls TV",
+               "entitlements": "Family/PaulsTV.entitlements"},
           ]
           wanted = os.environ["APP"]
           print("apps=" + json.dumps([a for a in apps if wanted in ("both", a["scheme"])]))
@@ -98,12 +102,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
           asc() { "$RUNNER_TEMP/venv/bin/python" ci/app_store_connect.py "$@"; }
-          echo "$APPS" | jq -r '.[] | [.bundle, .name] | @tsv' > "$RUNNER_TEMP/apps.tsv"
-          while IFS=$'\t' read -r bundle name; do
+          echo "$APPS" | jq -r '.[] | [.bundle, .name, .entitlements] | @tsv' > "$RUNNER_TEMP/apps.tsv"
+          while IFS=$'\t' read -r bundle name entitlements; do
             asc identifier "$bundle" "$name"
+            if [ -f "$entitlements" ]; then asc capabilities "$bundle" "$entitlements"; fi
           done < "$RUNNER_TEMP/apps.tsv"
           if [ "$REGISTER_ONLY" = true ]; then exit 0; fi
-          while IFS=$'\t' read -r bundle name; do
+          while IFS=$'\t' read -r bundle _; do
             asc owner "$bundle"
           done < "$RUNNER_TEMP/apps.tsv"
 
@@ -120,6 +125,7 @@ jobs:
         app: ${{ fromJSON(needs.prepare.outputs.apps) }}
     env:
       SCHEME: ${{ matrix.app.scheme }}
+      ENTITLEMENTS: ${{ matrix.app.entitlements }}
       # 12.1, then 12.2 for a re-run: every upload needs a new build number.
       BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
     steps:
@@ -143,6 +149,13 @@ jobs:
           if [ "$SCHEME" = PaulsTV ]; then
             test "$(/usr/libexec/PlistBuddy -c 'Print PaulsTVServer' "$PLIST")" = "$FAMILY_SERVER_URL"
           fi
+      - name: Entitlements
+        # The export signs with what the archived app's own signature asks for, and an unsigned
+        # archive asks for nothing. So give it a local signature that names them.
+        run: |
+          if [ ! -f "$ENTITLEMENTS" ]; then exit 0; fi
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" \
+            "$RUNNER_TEMP/app.xcarchive/Products/Applications/$SCHEME.app"
       - name: Sign, check and upload
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -189,6 +202,14 @@ jobs:
           if [[ "$SIGNED" != *application-identifier* ]]; then
             echo "::error::The signed app has no application identifier"
             exit 1
+          fi
+          if [ -f "$ENTITLEMENTS" ]; then
+            while read -r key; do
+              if [[ "$SIGNED" != *"<key>$key</key>"* ]]; then
+                echo "::error::The signed app lost its entitlement $key"
+                exit 1
+              fi
+            done < <(python3 -c 'import plistlib, sys; print(*plistlib.load(open(sys.argv[1], "rb")), sep="\n")' "$ENTITLEMENTS")
           fi
 
           # altool can exit 0 after a failure, so its words are checked too.
