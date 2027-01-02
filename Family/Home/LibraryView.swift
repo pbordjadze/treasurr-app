@@ -42,21 +42,24 @@ struct FamilyTabs: View {
             }
         }
         .task(id: scenePhase) {
+            // On its own: it can take a while, and nothing waits for it.
+            suggest.restore()
+            guard scenePhase == .active else { return }
+            await suggest.refresh(app)
+        }
+        .task(id: scenePhase) {
             home.restore()
             library.restore()
             share.restore()
-            suggest.restore()
             channels.restore()
             replay.restore()
             watch.restore()
             guard scenePhase == .active else { return }
             async let titles: Void = library.refresh(app)
             async let shared: Void = share.refresh(app)
-            async let suggested: Void = suggest.refresh(app)
             await home.refresh(app)
             await titles
             await shared
-            await suggested
             if home.hasLiveTV {
                 await channels.refresh(app)
                 await replay.refresh(app)
@@ -132,11 +135,10 @@ struct LibraryView: View {
             .refreshable {
                 async let titles: Void = library.refresh(app, startOver: true)
                 async let shared: Void = share.refresh(app)
-                async let suggested: Void = suggest.refresh(app, now: true)
+                Task { await suggest.refresh(app, now: true) } // not waited for
                 await home.refresh(app)
                 await titles
                 await shared
-                await suggested
             }
             .navigationDestination(for: LibraryRoute.self) { route in
                 Group {

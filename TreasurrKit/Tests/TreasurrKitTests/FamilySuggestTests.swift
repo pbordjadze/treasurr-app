@@ -66,6 +66,31 @@ struct FamilySuggestTests {
         #expect(model.undo == nil && !model.has(film) && model.problem == nil)
     }
 
+    @Test func undoComesAfter() async {
+        let cache = FamilyHomeTests.cache()
+        defer { cache.clear() }
+        let fake = FakeGateway { method, _, _ in
+            method == "GET" ? .body(200, Self.rows) : method == "PUT" ? .slow(.empty(204)) : .empty(204)
+        }
+        let context = FakeContext(fake)
+        let model = FamilySuggestModel(cache: cache)
+        await model.refresh(context)
+        #expect(Set(model.rows.map(\.id)).count == 3)
+        let film = model.rows[1].titles[0]
+        async let no: Void = model.notForMe(film, context)
+        try? await Task.sleep(for: .milliseconds(20))
+        await model.takeBack(context)
+        await no
+        #expect(await fake.recorder.requests.map(\.httpMethod) == ["GET", "PUT", "DELETE"])
+        #expect(model.has(film))
+
+        // The last copy doesn't bring back what they said no to.
+        await model.notForMe(film, context)
+        let again = FamilySuggestModel(cache: cache)
+        again.restore()
+        #expect(again.rows.count == 2 && !again.has(film))
+    }
+
     @Test func askedAndSimilar() async throws {
         let model = FamilySuggestModel(cache: .disabled)
         let context = FakeContext(Self.gateway())

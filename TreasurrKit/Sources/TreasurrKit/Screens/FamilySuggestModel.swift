@@ -20,8 +20,14 @@ public final class FamilySuggestModel {
     private var not: Set<String> = []
     private var fetched: [FamilySuggestionRow] = []
     private var at: Date?
+    /// One "Not for me" or Undo at a time, in the order they were tapped.
+    private var writing: Task<Void, Never>?
+    private var taps = 0
 
     static let cacheKey = "family-suggestions"
+    /// The server remembers them all; these are for the last copy.
+    static let notKey = "family-suggestions-not"
+    static let notLimit = 200
     /// They change slowly, and cost the server some work.
     static let keepFor: TimeInterval = 15 * 60
 
@@ -32,6 +38,7 @@ public final class FamilySuggestModel {
     public func restore() {
         guard !restored else { return }
         restored = true
+        not = Set((cache.decoded([String].self, Self.notKey) ?? []).suffix(Self.notLimit))
         show(cache.decoded(FamilySuggestions.self, Self.cacheKey)?.rows ?? [])
     }
 
@@ -47,6 +54,7 @@ public final class FamilySuggestModel {
             guard current == run else { return }
             cache.write(Self.cacheKey, data)
             at = .now
+            problem = nil
             show(answer.rows)
         } catch {
             _ = context.report(error)
@@ -81,13 +89,22 @@ public final class FamilySuggestModel {
         guard let client = context.client else { return }
         problem = nil
         mark(title, isNot)
-        do {
-            try await client.familyNotForMe(title, isNot)
-        } catch {
-            guard let apiError = context.report(error) else { return }
-            mark(title, !isNot)
-            problem = apiError.familyMessage
+        taps += 1
+        let tap = taps, before = writing
+        let write = Task {
+            await before?.value
+            do {
+                try await client.familyNotForMe(title, isNot)
+            } catch {
+                // What they chose since counts, not this.
+                guard let apiError = context.report(error), tap == taps else { return }
+                mark(title, !isNot)
+                if isNot == false { undo = nil }
+                problem = apiError.familyMessage
+            }
         }
+        writing = write
+        await write.value
     }
 
     private func mark(_ title: FamilyTitle, _ isNot: Bool) {
@@ -98,6 +115,7 @@ public final class FamilySuggestModel {
             not.remove(title.id)
             if undo?.id == title.id { undo = nil }
         }
+        if let data = try? JSONEncoder().encode(Array(not)) { cache.write(Self.notKey, data) }
         show(fetched)
     }
 

@@ -29,6 +29,9 @@ struct TitlePage: View {
     }
 
     private var title: FamilyTitle { model.title }
+    private var loaded: Bool { model.detail != nil }
+    /// Opened from a notification, its name isn't known at first.
+    private var named: Bool { loaded || !title.title.isEmpty }
     private var me: FamilyMe? { home.me }
 
     // In small parts: as one expression the compiler gives up on it.
@@ -43,9 +46,9 @@ struct TitlePage: View {
                 guard scenePhase == .active else { return }
                 await model.follow(app)
             }
-            .task(id: model.detail == nil) {
+            .task(id: loaded) {
                 // Once the page itself is there.
-                if model.detail != nil { await similar.load(title, app) }
+                if loaded { await similar.load(title, app) }
             }
             .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
             .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
@@ -124,7 +127,7 @@ struct TitlePage: View {
     }
 
     @ViewBuilder private var send: some View {
-        if !share.friends.isEmpty {
+        if named, !share.friends.isEmpty {
             Button {
                 sending = true
             } label: {
@@ -136,7 +139,7 @@ struct TitlePage: View {
 
     /// On something suggested: never again, and back to the rest.
     @ViewBuilder private var notForMe: some View {
-        if suggest.has(title) {
+        if named, suggest.has(title), [.none, .ready, .partial].contains(model.status.stage) {
             Button {
                 Task { await suggest.notForMe(model.detail?.asTitle ?? title, app) }
                 dismiss()

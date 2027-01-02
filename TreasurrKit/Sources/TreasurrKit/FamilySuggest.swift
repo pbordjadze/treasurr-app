@@ -8,6 +8,8 @@ public struct FamilySuggestionRow: Decodable, Sendable, Hashable, Identifiable {
     /// They hearted it rather than watched it.
     public let loved: Bool
     public let titles: [FamilyTitle]
+    /// Its place in the answer: two titles can have the same name.
+    public internal(set) var id = 0
 
     private enum CodingKeys: CodingKey { case because, loved, titles }
 
@@ -24,20 +26,28 @@ public struct FamilySuggestionRow: Decodable, Sendable, Hashable, Identifiable {
         titles = try values.decode([FamilyTitle].self, forKey: .titles)
     }
 
-    public var id: String { heading }
-
     public var heading: String {
         guard let because else { return "You might like" }
         return loved ? "Because you love \(because)" : "Because you watched \(because)"
     }
 
     func with(_ titles: [FamilyTitle]) -> FamilySuggestionRow {
-        FamilySuggestionRow(because: because, loved: loved, titles: titles)
+        var row = FamilySuggestionRow(because: because, loved: loved, titles: titles)
+        row.id = id
+        return row
     }
 }
 
 struct FamilySuggestions: Decodable {
     let rows: [FamilySuggestionRow]
+
+    private enum CodingKeys: CodingKey { case rows }
+
+    init(from decoder: any Decoder) throws {
+        var rows = try decoder.container(keyedBy: CodingKeys.self).decode([FamilySuggestionRow].self, forKey: .rows)
+        for i in rows.indices { rows[i].id = i }
+        self.rows = rows
+    }
 }
 
 struct FamilyTitleList: Decodable {
