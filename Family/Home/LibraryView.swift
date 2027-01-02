@@ -97,7 +97,7 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if let error = (searching ? search.error : nil) ?? home.error ?? (library.titles.isEmpty ? nil : library.error) {
+                    if let error = problem {
                         NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
                             .padding(.horizontal, 20)
                     }
@@ -146,6 +146,12 @@ struct LibraryView: View {
         .onChange(of: filter) { _, new in
             Task { await library.show(new, app) }
         }
+    }
+
+    /// What to say on top. An empty list says what's wrong in its own place.
+    private var problem: APIError? {
+        if searching, let error = search.error { return error }
+        return home.error ?? (library.titles.isEmpty ? nil : library.error)
     }
 
     private func asked(_ request: FamilyRequest) {

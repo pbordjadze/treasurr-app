@@ -21,42 +21,37 @@ struct TitlePage: View {
     private var title: FamilyTitle { model.title }
     private var me: FamilyMe? { home.me }
 
+    // In small parts: as one expression the compiler gives up on it.
     var body: some View {
+        page
+            .ignoresSafeArea(edges: .top)
+            .background(NavyBackground())
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .familyBar()
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await model.follow(app)
+            }
+            .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
+            .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
+            .confirmationDialog("How much of \(title.title)?", isPresented: $choosingSeasons, titleVisibility: .visible) {
+                howMuch
+            } message: {
+                Text(howMuchNote)
+            }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 artwork
                 VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(model.detail?.title ?? title.title)
-                            .font(.largeTitle.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(model.detail?.facts ?? fallbackFacts)
-                            .font(.title3)
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    // Up here, where it's seen, not under the overview.
-                    if let error = model.error, model.detail == nil {
-                        NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
-                    }
+                    heading
                     status
                     action
-                    if let problem = model.problem {
-                        NoticeBanner(text: problem, symbol: "info.circle")
-                    }
-                    if let reason = model.detail?.reason {
-                        NoticeBanner(text: reason, symbol: "clock")
-                    }
-                    if let overview = model.detail?.overview ?? title.overview, !overview.isEmpty {
-                        Text(overview)
-                            .font(.body)
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineSpacing(3)
-                    }
-                    if let genres = model.detail?.genres, !genres.isEmpty {
-                        Text(genres.joined(separator: " · "))
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
+                    notes
+                    about
                     seasons
                 }
                 .animation(.spring(duration: 0.4), value: model.status.stage)
@@ -64,30 +59,69 @@ struct TitlePage: View {
                 .readableWidth(680)
             }
         }
-        .ignoresSafeArea(edges: .top)
-        .background(NavyBackground())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .familyBar()
-        .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
-            await model.follow(app)
+    }
+
+    @ViewBuilder private var heading: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(model.detail?.title ?? title.title)
+                .font(.largeTitle.bold())
+                .fixedSize(horizontal: false, vertical: true)
+            Text(model.detail?.facts ?? fallbackFacts)
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.7))
         }
-        .sensoryFeedback(.success, trigger: model.asked?.id) { _, new in new != nil }
-        .sensoryFeedback(.success, trigger: model.status.stage) { old, new in old == .downloading && new == .ready }
-        .confirmationDialog("How much of \(title.title)?", isPresented: $choosingSeasons, titleVisibility: .visible) {
-            if model.canAskForAll(me) {
-                Button(model.status.stage == .partial ? "Everything that's missing" : "The whole show") { ask(.all) }
-            }
-            if model.canAskForNewest {
-                Button("Just the newest season") { ask(.latest) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(model.canAskForAll(me)
-                 ? "The whole show can take a while to arrive. You can also pick one season further down."
-                 : "All of it is more than you can request right now. You can also pick one season further down.")
+        // Up here, where it's seen, not under the overview.
+        if let error = model.error, model.detail == nil {
+            NoticeBanner(text: error.familyMessage, symbol: error.familySymbol)
         }
+    }
+
+    @ViewBuilder private var notes: some View {
+        if let problem = model.problem {
+            NoticeBanner(text: problem, symbol: "info.circle")
+        }
+        if let reason = model.detail?.reason {
+            NoticeBanner(text: reason, symbol: "clock")
+        }
+    }
+
+    @ViewBuilder private var about: some View {
+        if let overview = model.detail?.overview ?? title.overview, !overview.isEmpty {
+            Text(overview)
+                .font(.body)
+                .foregroundStyle(.white.opacity(0.85))
+                .lineSpacing(3)
+        }
+        if let genres = model.detail?.genres, !genres.isEmpty {
+            Text(genres.joined(separator: " · "))
+                .font(.callout)
+                .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+
+    @ViewBuilder private var howMuch: some View {
+        if model.canAskForAll(me) {
+            Button(model.status.stage == .partial ? "Everything that's missing" : "The whole show") { ask(.all) }
+        }
+        if model.canAskForNewest {
+            Button("Just the newest season") { ask(.latest) }
+        }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    private var howMuchNote: String {
+        model.canAskForAll(me)
+            ? "The whole show can take a while to arrive. You can also pick one season further down."
+            : "All of it is more than you can request right now. You can also pick one season further down."
+    }
+
+    /// Under the steps.
+    private var stepsNote: String {
+        if model.status.stage == .waiting { return "Paul gets to say yes first. This page follows along by itself." }
+        if let why = model.detail?.why, why == .notOut || why == .inCinemas {
+            return "It arrives by itself once it's out. Your Library says when it's ready."
+        }
+        return "Stay here and you'll see it arrive. Or go, and your Library says when it's ready."
     }
 
     private var fallbackFacts: String {
@@ -133,11 +167,7 @@ struct TitlePage: View {
         if !model.steps.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(model.steps) { StepRow(step: $0) }
-                Text(current.stage == .waiting
-                     ? "Paul gets to say yes first. This page follows along by itself."
-                     : model.detail?.why == .notOut || model.detail?.why == .inCinemas
-                     ? "It arrives by itself once it's out. Your Library says when it's ready."
-                     : "Stay here and you'll see it arrive. Or go, and your Library says when it's ready.")
+                Text(stepsNote)
                     .font(.callout)
                     .foregroundStyle(.white.opacity(0.7))
                     .fixedSize(horizontal: false, vertical: true)
@@ -275,9 +305,9 @@ private struct StepRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: step.state == .done ? "checkmark.circle.fill" : step.state == .now ? "circle.dotted" : "circle")
+            Image(systemName: look.symbol)
                 .font(.title2)
-                .foregroundStyle(step.state == .done ? Theme.mint : step.state == .now ? Theme.sky : .white.opacity(0.35))
+                .foregroundStyle(look.color)
                 .symbolEffect(.pulse, isActive: step.state == .now)
             VStack(alignment: .leading, spacing: 8) {
                 Text(step.title)
@@ -290,6 +320,14 @@ private struct StepRow: View {
             .padding(.top, 3)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(step.state == .done ? "Done" : step.state == .now ? "Now" : "Later")
+        .accessibilityValue(look.word)
+    }
+
+    private var look: (symbol: String, color: Color, word: String) {
+        switch step.state {
+        case .done: ("checkmark.circle.fill", Theme.mint, "Done")
+        case .now: ("circle.dotted", Theme.sky, "Now")
+        case .later: ("circle", Color.white.opacity(0.35), "Later")
+        }
     }
 }
