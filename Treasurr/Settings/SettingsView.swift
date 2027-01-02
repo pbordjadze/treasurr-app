@@ -10,6 +10,8 @@ struct SettingsView: View {
     @State private var confirmUnpair = false
     @State private var working = false
     @AppStorage(RootView.previewKey) private var previewFamily = false
+    @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
+    @AppStorage(LibrarySpotlight.key) private var spotlight = false
 
     var body: some View {
         NavigationStack {
@@ -84,8 +86,24 @@ struct SettingsView: View {
                 } footer: {
                     Text("Ideas noted with the lightbulb, waiting for the next time we work on Treasurr.")
                 }
+                Section {
+                    Picker(selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
+                    } label: {
+                        Label("Appearance", systemImage: "circle.lefthalf.filled")
+                    }
+                    Toggle(isOn: $spotlight) {
+                        Label("Find titles in Spotlight", systemImage: "magnifyingglass")
+                    }
+                } footer: {
+                    Text("Spotlight shows your movies and shows when you search this phone, even while Treasurr is locked. Opening one still asks for Face ID.")
+                }
+                .onChange(of: spotlight) { _, on in
+                    if !on { LibrarySpotlight.clear() }
+                }
                 Section("About") {
                     LabeledContent("Treasurr", value: Bundle.main.appVersion)
+                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
                 }
             }
             .navigationTitle("Settings")

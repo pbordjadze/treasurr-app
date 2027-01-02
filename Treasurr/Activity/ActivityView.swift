@@ -11,6 +11,7 @@ struct ActivityView: View {
         case downloads
         case torrents
         case missing
+        case history
         case watched
 
         var id: String { rawValue }
@@ -20,6 +21,7 @@ struct ActivityView: View {
             case .downloads: "Downloads"
             case .torrents: "Torrents"
             case .missing: "Missing"
+            case .history: "History"
             case .watched: "Watched"
             }
         }
@@ -29,6 +31,7 @@ struct ActivityView: View {
             case .downloads: "arrow.down.circle"
             case .torrents: "arrow.up.arrow.down.circle"
             case .missing: "magnifyingglass.circle"
+            case .history: "clock.arrow.circlepath"
             case .watched: "play.circle"
             }
         }
@@ -38,6 +41,7 @@ struct ActivityView: View {
     @State private var downloads = DownloadsModel()
     @State private var torrents = TorrentsModel()
     @State private var missing = MissingModel()
+    @State private var history = ArrHistoryModel()
     @State private var watched = PlaysModel()
 
     var body: some View {
@@ -50,6 +54,8 @@ struct ActivityView: View {
                     TorrentsList(model: torrents)
                 case .missing:
                     MissingList(model: missing)
+                case .history:
+                    HistoryList(model: history)
                 case .watched:
                     WatchedList(model: watched)
                 }
@@ -88,6 +94,7 @@ struct DownloadsList: View {
     }
 
     var body: some View {
+        @Bindable var model = model
         List {
             if app.needsRepair {
                 ListRepairBanner()
@@ -117,7 +124,7 @@ struct DownloadsList: View {
                 Section {
                     ForEach(model.items) { item in
                         NavigationLink {
-                            DownloadDestination(item: item)
+                            DownloadDetailView(item: item, model: model)
                         } label: {
                             DownloadRow(item: item, working: model.working.contains(item.id))
                         }
@@ -147,6 +154,18 @@ struct DownloadsList: View {
             }
         }
         .animation(.default, value: model.items.map(\.id))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sort", selection: $model.order) {
+                        ForEach(DownloadsModel.Order.allCases) { Text($0.label).tag($0) }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                }
+                .accessibilityLabel("Sort")
+            }
+        }
         .refreshable { await model.refresh(app) }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -165,20 +184,6 @@ struct DownloadsList: View {
         if movies > 0 { parts.append(movies == 1 ? "1 movie" : "\(movies) movies") }
         if episodes > 0 { parts.append(episodes == 1 ? "1 episode" : "\(episodes) episodes") }
         return parts.joined(separator: " · ")
-    }
-}
-
-private struct DownloadDestination: View {
-    let item: DownloadItem
-
-    var body: some View {
-        if let id = item.movieId {
-            ArrMovieView(id: id, title: item.title)
-        } else if let id = item.seriesId {
-            ArrSeriesView(id: id, title: item.title)
-        } else {
-            ContentUnavailableView(item.title, systemImage: "questionmark.circle", description: Text("This download isn't linked to anything in Radarr or Sonarr."))
-        }
     }
 }
 
